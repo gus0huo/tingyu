@@ -53,6 +53,7 @@ internal data class PlatformStream(
     val notice: String? = null,
     val defaultSuggestion: AudioQuality? = null,
     val gainDb: Double? = null,
+    val headers: Map<String, String>? = null, // 第三方音源的自定义请求头；null = 使用平台默认
 ) {
     init {
         val address = URL(url)

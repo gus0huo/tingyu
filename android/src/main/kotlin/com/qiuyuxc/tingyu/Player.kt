@@ -557,18 +557,39 @@ class Player private constructor() {
                                             .firstOrNull()
                                     }
                                         .getOrNull() ?: track
-                                Triple(
-                                    client,
-                                    client.stream(
+                                // ---- 第三方音源 fallback ----
+                                // 官方请求失败(无权限/无有效地址)或只拿到试听片段时, 降级到第三方音源;
+                                // 未配置 provider 或匹配失败则抛回原错误, 行为与原版一致。
+                                val quality =
+                                    AudioQuality.resolve(
                                         detail,
-                                        AudioQuality.resolve(
-                                            detail,
-                                            AccountStore.quality(context, track.platform),
-                                        ),
-                                        AccountStore.membership(context, authorization.profile),
-                                    ),
-                                    detail,
-                                )
+                                        AccountStore.quality(context, track.platform),
+                                    )
+                                val membership =
+                                    AccountStore.membership(context, authorization.profile)
+                                val stream =
+                                    try {
+                                        val official = client.stream(detail, quality, membership)
+                                        if (
+                                            official.trial &&
+                                                ThirdPartyAudio.provider != null &&
+                                                ThirdPartyAudio.fallbackOnTrial
+                                        ) {
+                                            ThirdPartyAudio.resolve(detail)
+                                                ?.let { ThirdPartyAudio.wrap(it) } ?: official
+                                        } else {
+                                            official
+                                        }
+                                    } catch (denied: IllegalArgumentException) {
+                                        val reason = denied.message.orEmpty()
+                                        // 只在「无播放权限 / 平台未返回有效地址」时降级,
+                                        // 参数错误等编程性异常照常抛出。
+                                        if ("播放权限" !in reason && "播放地址" !in reason) throw denied
+                                        val fallback =
+                                            ThirdPartyAudio.resolve(detail) ?: throw denied
+                                        ThirdPartyAudio.wrap(fallback)
+                                    }
+                                Triple(client, stream, detail)
                             }
                         ensureActive()
                         if (generation != loadGeneration || current() !== s) return@launch
@@ -606,7 +627,10 @@ class Player private constructor() {
                                     else "实际音质：$audio",
                                 )
                                 .joinToString(" · ")
-                        val headers = PlatformAudioTransport.headers(track.platform)
+                        // 第三方音源携带自己的请求头, 官方音源沿用平台默认
+                        val headers =
+                            result.second.headers
+                                ?: PlatformAudioTransport.headers(track.platform)
                         mp.setDataSource(context, Uri.parse(result.second.url), headers)
                         mp.prepareAsync()
                         metadataJob = platformScope.launch {
