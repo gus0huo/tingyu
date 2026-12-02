@@ -49,6 +49,7 @@ class Player private constructor() {
     private val platformScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var platformJob: Job? = null
     private var metadataJob: Job? = null
+    private var preparationJob: Job? = null
     private var continuationJob: Job? = null
     private val continuationState = PlaybackContinuation()
     private val continuation
@@ -62,6 +63,7 @@ class Player private constructor() {
 
     private var continuationError: String? = null
     private var waitingForNext = false
+    private var waitingAutomaticAdvance = false
     internal val queueSourceLabel: String?
         get() = continuation?.label
 
@@ -73,6 +75,10 @@ class Player private constructor() {
     private var resumePosition: Int? = null
     private var resumeAfterSeek = false
     private var trialStream = false
+    private var onlineSession: OnlinePlayback? = null
+    private var onlineAttempt: OnlineAttempt? = null
+    private var originalResume = 0
+    private val skipPolicy = PlaybackSkipPolicy()
     var isLoading = false
         private set
 
@@ -111,6 +117,11 @@ class Player private constructor() {
         // Seeking is asynchronous; publish the settled position so system lyrics seek with it.
         mp.listener =
             object : PlaybackAudio.Listener {
+                override fun onStarted() {
+                    preparationJob?.cancel()
+                    onlineAttempt?.let { onlineSession?.started(it) }
+                    skipPolicy.reset()
+                }
                 override fun onSeekComplete() {
                     if (resumeAfterSeek && autoplayPending && prepared) mp.start()
                     resumeAfterSeek = false
@@ -140,6 +151,13 @@ class Player private constructor() {
 
                 override fun onError(what: Int, extra: Int) {
                     val failure = mp.failure
+                    val failedPosition = position()
+                    if (current()?.isPlatform == true && onlineSession != null) {
+                        if (onlineAttempt?.sameVersion == true) originalResume = failedPosition
+                        load(autoplayPending, originalResume, continueOnline = true)
+                        notifyChanged()
+                        return
+                    }
                     prepared = false
                     isLoading = false
                     lastError = failure?.message ?: "音频播放失败（$what / $extra），请重试"
@@ -214,9 +232,15 @@ class Player private constructor() {
         // 从列表里点回同一首歌, 预期是「把播放页叫出来 / 继续听」, 不是重播。
         if (prepared && isSame(current(), want)) {
             if (want?.isPlatform == true) {
+                val active = current()
                 want.lyrics = current()?.lyrics.orEmpty()
                 want.platformArtwork = current()?.platformArtwork
                 want.platformTrack = current()?.platformTrack ?: want.platformTrack
+                if (active != null) {
+                    want.actualPlayback = active.actualPlayback
+                    want.title = active.title; want.artist = active.artist; want.album = active.album
+                    want.durationSec = active.durationSec
+                }
             }
             queue.clear()
             queue.addAll(songs!!)
@@ -292,7 +316,8 @@ class Player private constructor() {
                         val autoplay = autoplayPending
                         waitingForNext = false
                         index = if (index + 1 < queue.size) index + 1 else 0
-                        load(autoplay)
+                        load(autoplay, automatic = waitingAutomaticAdvance)
+                        waitingAutomaticAdvance = false
                     }
                     notifyChanged()
                     batches++
@@ -356,6 +381,14 @@ class Player private constructor() {
         pauseRevision++
         autoplayPending = false
         if (!prepared) {
+            platformJob?.cancel()
+            preparationJob?.cancel()
+            metadataJob?.cancel()
+            loadGeneration++
+            isLoading = false
+            onlineSession = null
+            onlineAttempt = null
+            runCatching { resetAudio() }
             notifyChanged()
             return
         }
@@ -452,7 +485,7 @@ class Player private constructor() {
     }
 
     /** 放完一首之后去哪。fromCompletion 为 true 表示是自然播完。 */
-    private fun advance(fromCompletion: Boolean) {
+    private fun advance(fromCompletion: Boolean, automatic: Boolean = false) {
         if (queue.isEmpty()) return
         if (mode == MODE_ONE && fromCompletion) {
             seekTo(0)
@@ -461,6 +494,7 @@ class Player private constructor() {
             return
         }
         if (index + 1 >= queue.size && continuation != null && continuationMore) {
+            waitingAutomaticAdvance = automatic
             waitingForNext = true
             autoplayPending = true
             isLoading = true
@@ -475,7 +509,7 @@ class Player private constructor() {
         } else {
             index = (index + 1) % queue.size
         }
-        load(true)
+        load(true, automatic = automatic)
         notifyChanged()
     }
 
@@ -499,7 +533,7 @@ class Player private constructor() {
         notifyChanged()
     }
 
-    private fun load(autoplay: Boolean, resumeAt: Int? = null) {
+    private fun load(autoplay: Boolean, resumeAt: Int? = null, continueOnline: Boolean = false, automatic: Boolean = false) {
         sampleListening()
         waitingForNext = false
         queueRequest++
@@ -507,6 +541,14 @@ class Player private constructor() {
         resumeAfterSeek = false
         trialStream = false
         val s = current()
+        if (!continueOnline) {
+            onlineSession = null
+            onlineAttempt = null
+            originalResume = resumeAt ?: 0
+            s?.platformTrack?.let { s.platformTrack = it }
+            s?.actualPlayback = null
+            if (!automatic) skipPolicy.reset()
+        }
         if (resumeAt == null || listeningSong?.key != s?.key) {
             listening.reset()
             historyRecorded = false
@@ -515,6 +557,7 @@ class Player private constructor() {
         queue.forEach { if (it !== s) it?.platformArtwork = null }
         platformJob?.cancel()
         metadataJob?.cancel()
+        preparationJob?.cancel()
         val generation = ++loadGeneration
         prepared = false
         isLoading = false
@@ -534,151 +577,7 @@ class Player private constructor() {
                 PlaybackService.ensure(appCtx)
             }
             if (s.isPlatform) {
-                val track = requireNotNull(s.platformTrack)
-                val context = requireNotNull(appCtx)
-                isLoading = true
-                platformJob = platformScope.launch {
-                    try {
-                        val result =
-                            withContext(Dispatchers.IO) {
-                                val authorization =
-                                    AccountStore.authorization(context, track.platform)
-                                        ?: error("请先连接${track.platform.label}或重新扫码")
-                                ensureActive()
-                                val client =
-                                    PlatformLibraryClient(
-                                        authorization.profile,
-                                        authorization.session,
-                                    )
-                                val detail =
-                                    runCatching {
-                                        PlatformDiscoveryClient.forPlatform(context, track.platform)
-                                            .details(listOf(track))
-                                            .firstOrNull()
-                                    }
-                                        .getOrNull() ?: track
-                                // ---- 第三方音源 fallback ----
-                                // 官方请求失败(无权限/无有效地址)或只拿到试听片段时, 降级到第三方音源;
-                                // 未配置 provider 或匹配失败则抛回原错误, 行为与原版一致。
-                                val quality =
-                                    AudioQuality.resolve(
-                                        detail,
-                                        AccountStore.quality(context, track.platform),
-                                    )
-                                val membership =
-                                    AccountStore.membership(context, authorization.profile)
-                                val stream =
-                                    try {
-                                        val official = client.stream(detail, quality, membership)
-                                        if (
-                                            official.trial &&
-                                                ThirdPartyAudio.provider != null &&
-                                                ThirdPartyAudio.fallbackOnTrial
-                                        ) {
-                                            ThirdPartyAudio.resolve(detail)
-                                                ?.let { ThirdPartyAudio.wrap(it) } ?: official
-                                        } else {
-                                            official
-                                        }
-                                    } catch (denied: IllegalArgumentException) {
-                                        val reason = denied.message.orEmpty()
-                                        // 只在「无播放权限 / 平台未返回有效地址」时降级,
-                                        // 参数错误等编程性异常照常抛出。
-                                        if ("播放权限" !in reason && "播放地址" !in reason) throw denied
-                                        val fallback =
-                                            ThirdPartyAudio.resolve(detail) ?: throw denied
-                                        ThirdPartyAudio.wrap(fallback)
-                                    }
-                                Triple(client, stream, detail)
-                            }
-                        ensureActive()
-                        if (generation != loadGeneration || current() !== s) return@launch
-                        val stream = result.second
-                        playbackGain.setTrackGain(stream.gainDb)
-                        applyVolume()
-                        result.first.resolvedMembership?.let {
-                            AccountStore.updateMembership(context, result.first.profile, it)
-                        }
-                        pendingQualitySuggestion =
-                            stream.defaultSuggestion?.let {
-                                QualitySuggestion(
-                                    s.key,
-                                    track.platform,
-                                    result.first.profile.userId,
-                                    AccountStore.quality(context, track.platform),
-                                    it,
-                                )
-                            }
-                        s.platformTrack = result.third
-                        trialStream = stream.trial
-                        val audio =
-                            listOfNotNull(
-                                    stream.quality?.label(track.platform),
-                                    stream.bitrate.takeIf { it > 0 }?.let { "${it / 1000} kbps" },
-                                    stream.format.takeIf { it.isNotBlank() }?.uppercase(),
-                                )
-                                .joinToString(" · ")
-                        playbackNotice =
-                            listOfNotNull(
-                                    stream.notice,
-                                    if (stream.trial) "试听片段" else null,
-                                    if (audio.isBlank())
-                                        "音质偏好：${AccountStore.quality(context, track.platform).label(track.platform)}"
-                                    else "实际音质：$audio",
-                                )
-                                .joinToString(" · ")
-                        // 第三方音源携带自己的请求头, 官方音源沿用平台默认
-                        val headers =
-                            result.second.headers
-                                ?: PlatformAudioTransport.headers(track.platform)
-                        mp.setDataSource(context, Uri.parse(result.second.url), headers)
-                        mp.prepareAsync()
-                        metadataJob = platformScope.launch {
-                            launch {
-                                val lyrics =
-                                    withContext(Dispatchers.IO) {
-                                        runCatching { result.first.lyrics(track) }.getOrDefault("")
-                                    }
-                                ensureActive()
-                                if (generation == loadGeneration && current()?.key == s.key) {
-                                    s.lyrics = lyrics
-                                    notifyChanged()
-                                }
-                            }
-                            launch {
-                                val detail = result.third
-                                ensureActive()
-                                if (generation != loadGeneration || current()?.key != s.key)
-                                    return@launch
-                                s.platformTrack = detail
-                                if (historyRecorded) ListeningHistory.record(s)
-                                notifyChanged()
-                                val artwork =
-                                    withContext(Dispatchers.IO) {
-                                        runCatching { PlatformArtwork.bytes(detail.cover) }
-                                            .getOrNull()
-                                    }
-                                ensureActive()
-                                if (generation == loadGeneration && current()?.key == s.key) {
-                                    s.platformArtwork = artwork
-                                    notifyChanged()
-                                }
-                            }
-                        }
-                        notifyChanged()
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: Exception) {
-                        if (generation == loadGeneration) {
-                            isLoading = false
-                            prepared = false
-                            lastError =
-                                if (error is IOException) "网络连接失败，请稍后重试"
-                                else error.message ?: "平台歌曲暂时无法播放"
-                            notifyChanged()
-                        }
-                    }
-                }
+                startOnline(s, generation)
                 return
             } else if (s.isEncrypted || s.isCloud) {
                 val context = requireNotNull(appCtx)
@@ -732,6 +631,102 @@ class Player private constructor() {
         }
     }
 
+    private fun startOnline(song: Song, generation: Long) {
+        val context = requireNotNull(appCtx)
+        val session = onlineSession ?: OnlinePlayback(context, requireNotNull(song.platformTrack)).also { onlineSession = it }
+        isLoading = true
+        platformJob = platformScope.launch {
+            try {
+                val result = session.next()
+                ensureActive()
+                if (generation != loadGeneration || current() !== song) return@launch
+                onlineAttempt = result
+                val stream = result.stream
+                val actual = result.track
+                song.actualPlayback = actual
+                trialStream = stream.trial
+                resumePosition = if (result.sameVersion) originalResume else 0
+                playbackGain.setTrackGain(stream.gainDb)
+                applyVolume()
+                result.client?.let { client ->
+                    client.resolvedMembership?.let { AccountStore.updateMembership(context, client.profile, it) }
+                    stream.defaultSuggestion?.let {
+                        pendingQualitySuggestion = QualitySuggestion(song.key, client.profile.platform, client.profile.userId,
+                            AccountStore.quality(context, client.profile.platform), it)
+                    }
+                }
+                song.title = actual.title; song.artist = actual.artist; song.album = actual.album
+                song.durationSec = (actual.durationMs / 1000).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                song.lyrics = ""; song.platformArtwork = null
+                val originalSource = LxSource.source(requireNotNull(song.platformTrack))
+                val replacement = if (actual.source == originalSource) null else
+                    "已切换至${LxSource.PLATFORMS[actual.source]} · ${if (result.sameVersion) "同版本" else "替代版本，从头播放"}"
+                val quality = listOfNotNull(stream.quality?.label(song.platformTrack!!.platform),
+                    stream.bitrate.takeIf { it > 0 }?.let { "${it / 1000} kbps" },
+                    stream.format.takeIf { it.isNotBlank() }?.uppercase()).joinToString(" · ")
+                playbackNotice = listOfNotNull(replacement, stream.notice, quality.takeIf { it.isNotBlank() }).joinToString(" · ")
+                val headers = stream.headers ?: actual.platformTrack?.let { PlatformAudioTransport.headers(it.platform) }
+                    ?: mapOf("User-Agent" to "Tingyu")
+                mp.setDataSource(context, Uri.parse(stream.url), headers)
+                mp.prepareAsync()
+                preparationJob = platformScope.launch {
+                    kotlinx.coroutines.delay(25_000)
+                    if (generation == loadGeneration && autoplayPending && !isPlaying) {
+                        load(autoplayPending, originalResume, continueOnline = true)
+                        notifyChanged()
+                    }
+                }
+                metadataJob = platformScope.launch {
+                    launch {
+                        val lyrics = kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
+                            val track = actual.platformTrack ?: return@runInterruptible ""
+                            runCatching {
+                                val client = result.client ?: AccountStore.authorization(context, track.platform)?.let {
+                                    PlatformLibraryClient(it.profile, it.session)
+                                }
+                                client?.lyrics(track).orEmpty()
+                            }.getOrDefault("")
+                        }
+                        ensureActive()
+                        if (generation == loadGeneration && current() === song) { song.lyrics = lyrics; notifyChanged() }
+                    }
+                    launch {
+                        val artwork = kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
+                            runCatching { PlatformArtwork.bytes(actual.cover) }.getOrNull()
+                        }
+                        ensureActive()
+                        if (generation == loadGeneration && current() === song) { song.platformArtwork = artwork; notifyChanged() }
+                    }
+                }
+                notifyChanged()
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                if (generation != loadGeneration || current() !== song) return@launch
+                if (error !is OnlineExhausted) {
+                    // A synchronous setDataSource/prepare failure must try the remaining sources too.
+                    load(autoplayPending, originalResume, continueOnline = true)
+                    notifyChanged()
+                    return@launch
+                }
+                isLoading = false; prepared = false
+                runCatching { resetAudio() }
+                lastError = error.message
+                notifyChanged()
+                val pauseToken = pauseRevision
+                val hasNext = queue.size > 1 || continuationMore
+                val skip = skipPolicy.shouldSkip(error.kind, song.key, hasNext)
+                if (skip && autoplayPending) {
+                    kotlinx.coroutines.delay(1200)
+                    ensureActive()
+                    if (generation == loadGeneration && pauseRevision == pauseToken && autoplayPending) {
+                        advance(false, automatic = true)
+                        notifyChanged()
+                    }
+                }
+            }
+        }
+    }
+
     fun stop() {
         sampleListening()
         listeningSong = null
@@ -750,6 +745,9 @@ class Player private constructor() {
         pendingQualitySuggestion = null
         playbackGain.reset()
         platformJob?.cancel()
+        onlineSession = null
+        onlineAttempt = null
+        preparationJob?.cancel()
         metadataJob?.cancel()
         loadGeneration++
         try {
@@ -858,6 +856,7 @@ class Player private constructor() {
                 NcmxKeyStore(
                     java.io.File(requireNotNull(appCtx).filesDir, "music-derived-keys.txt")
                 )
+            LxPluginStore.initialize(requireNotNull(appCtx))
         }
     }
 }

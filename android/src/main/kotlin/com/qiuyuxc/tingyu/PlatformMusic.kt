@@ -60,7 +60,7 @@ internal data class PlatformStream(
         require(
             address.protocol in setOf("https", "http") &&
                 address.userInfo == null &&
-                address.port in setOf(-1, 80, 443) &&
+                (address.port == -1 || address.port in 1..65535) &&
                 address.host.isNotBlank()
         ) {
             "平台未返回有效播放地址"

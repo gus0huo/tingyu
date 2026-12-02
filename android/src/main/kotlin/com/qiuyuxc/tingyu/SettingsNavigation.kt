@@ -65,6 +65,7 @@ internal class SettingsNavigation {
                 "directories",
                 "cloud",
                 "security",
+                "plugins",
             )
     }
 }

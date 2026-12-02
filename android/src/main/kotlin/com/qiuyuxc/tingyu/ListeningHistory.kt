@@ -105,9 +105,9 @@ internal data class HeardSong(
             val track = song.platformTrack
             return HeardSong(
                 song.key,
-                song.title,
-                song.artist,
-                song.album,
+                track?.title ?: song.title,
+                track?.artist ?: song.artist,
+                track?.album ?: song.album,
                 track?.platform,
                 track?.id.orEmpty(),
                 track?.cover.orEmpty(),

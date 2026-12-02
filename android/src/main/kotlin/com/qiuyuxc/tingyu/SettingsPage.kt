@@ -29,23 +29,27 @@ class SettingsPage(private val act: MainActivity) {
     private var retainedSection: String? = null
     private var retainedPreferences: Map<String, *>? = null
     private var retainedLibraryRevision = -1L
+    private var retainedPluginState = ""
     private var mine: AccountCentreView? = null
     private var mineState: android.os.Bundle? = null
 
     fun show(force: Boolean = false): View {
         val preferences =
             act.getSharedPreferences(MainActivity.PREFS, 0).all.filterKeys { it != "tab" }
+        val pluginState = act.getSharedPreferences("lx-plugins", 0).all.toString()
         if (
             force ||
                 retained == null ||
                 retainedSection != section ||
                 retainedPreferences != preferences ||
+                retainedPluginState != pluginState ||
                 section == "home" && retainedLibraryRevision != Playlist.revision()
         ) {
             rememberScroll()
             retained = build()
             retainedSection = section
             retainedPreferences = preferences
+            retainedPluginState = pluginState
             retainedLibraryRevision = Playlist.revision()
         }
         return requireNotNull(retained)
@@ -208,6 +212,7 @@ class SettingsPage(private val act: MainActivity) {
                 "accounts" -> "平台账号"
                 "appearance" -> "外观"
                 "playback" -> "播放"
+                "plugins" -> "洛雪音源插件"
                 "storage" -> "音乐与文件"
                 "directories" -> "音乐目录"
                 "cloud" -> "云端存储"
@@ -222,6 +227,7 @@ class SettingsPage(private val act: MainActivity) {
                 "accounts" -> PlatformAccountsView(act)
                 "appearance" -> appearanceSettings()
                 "playback" -> playbackSettings()
+                "plugins" -> LxPluginSettingsView(act).build()
                 "storage" -> storageSettings()
                 "directories" -> directorySettings()
                 "cloud" -> CloudSettingsView(act).build()
@@ -241,6 +247,7 @@ class SettingsPage(private val act: MainActivity) {
                         listOf(
                             Triple("外观", "主题与配色", "appearance"),
                             Triple("播放", "播放页背景", "playback"),
+                            Triple("洛雪音源插件", "导入脚本、各平台首选与自动换源", "plugins"),
                         ),
                     "音乐库" to listOf(Triple("音乐与文件", "目录、云端连接与密钥", "storage")),
                     "应用" to

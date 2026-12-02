@@ -28,18 +28,27 @@ internal object SongArtwork {
     private val pending = mutableMapOf<String, MutableList<(Bitmap?) -> Unit>>()
 
     fun key(song: Song, pixels: Int): String =
-        if (song.isPlatform) PlatformArtwork.keyForTrack(requireNotNull(song.platformTrack), pixels)
+        if (song.actualPlayback != null) "${actualSource(song)}:${DecodedArtworkCache.size(pixels)}"
+        else if (song.isPlatform) PlatformArtwork.keyForTrack(requireNotNull(song.platformTrack), pixels)
         else "${source(song)}:${DecodedArtworkCache.size(pixels)}"
+
+    private fun actualSource(song: Song) = "actual:${song.actualPlayback?.key}:${song.actualPlayback?.cover}"
 
     private fun source(song: Song) =
         "song:${song.key}:${song.size}:${song.file?.lastModified() ?: 0}:${java.util.Arrays.hashCode(song.encryptedCover)}"
 
     fun cached(song: Song, pixels: Int): Bitmap? =
-        if (song.isPlatform)
+        if (song.actualPlayback != null) ArtworkBitmaps.cache.cached(actualSource(song), pixels)
+        else if (song.isPlatform)
             PlatformArtwork.cachedForTrack(requireNotNull(song.platformTrack), pixels)
         else ArtworkBitmaps.cache.cached(source(song), pixels)
 
     fun get(context: Context, song: Song, pixels: Int): Bitmap? {
+        song.actualPlayback?.let { actual ->
+            return ArtworkBitmaps.cache.get(actualSource(song), pixels) { target ->
+                (song.platformArtwork ?: PlatformArtwork.bytes(actual.cover))?.let { PlatformArtwork.decode(it, target) }
+            }
+        }
         if (song.isPlatform) return PlatformArtwork.forSong(context, song, pixels)
         return ArtworkBitmaps.cache.get(source(song), pixels) { target ->
             if (song.isEncrypted) song.encryptedCover?.let { PlatformArtwork.decode(it, target) }

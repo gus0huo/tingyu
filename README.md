@@ -2,8 +2,9 @@
 
 一款 Android 音乐播放器，使用 MIUIX 界面，支持本地曲库、云端文件与网易云音乐、酷狗概念版账号。
 
-项目仓库：[qiuyuxc/tingyu](https://github.com/qiuyuxc/tingyu)。
-安装包：[GitHub Releases](https://github.com/qiuyuxc/tingyu/releases/latest)。
+项目仓库：[gus0huo/tingyu](https://github.com/gus0huo/tingyu)。
+原项目：[qiuyuxc/tingyu](https://github.com/qiuyuxc/tingyu)。
+安装包：[GitHub Releases](https://github.com/gus0huo/tingyu/releases)。
 
 ## 功能
 
@@ -13,6 +14,7 @@
 - S3、OpenList 与 HTTP 存储连接，本地文件上传、云端文件列表与音乐播放。
 - 专辑封面、同步歌词、翻译歌词、最近播放与听歌排行。
 - 播放队列排序、循环与随机播放、媒体通知和锁屏控制。
+- 洛雪 LX JavaScript 音源插件、多脚本管理、各平台首选及同平台优先的自动换源；详见 [音源插件说明](docs/lx-sources.md)。
 - 跟随系统的明暗主题、三套配色和播放页封面背景。
 
 支持 Android 7.0（API 24）及以上版本；液态玻璃导航在 Android 13 及以上启用。

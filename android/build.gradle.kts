@@ -18,6 +18,7 @@ android {
         targetSdk = 35
         versionCode = 28
         versionName = "0.12.11"
+        testInstrumentationRunner = "com.qiuyuxc.tingyu.LxPluginInstrumentation"
     }
 
     sourceSets {

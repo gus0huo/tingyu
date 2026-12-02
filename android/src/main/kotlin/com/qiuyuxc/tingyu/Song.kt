@@ -34,6 +34,8 @@ class Song {
         }
 
     internal var platformArtwork: ByteArray? = null
+    /** Actual recording metadata; catalogue/queue identity stays in platformTrack. */
+    internal var actualPlayback: AudioTrack? = null
     val isPlatform: Boolean
         get() = platformTrack != null
 

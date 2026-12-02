@@ -16,6 +16,10 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
+import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import java.io.File
@@ -24,6 +28,7 @@ import java.io.File
 @androidx.annotation.OptIn(UnstableApi::class)
 internal class PlaybackAudio {
     interface Listener {
+        fun onStarted() {}
         fun onPrepared()
 
         fun onCompletion()
@@ -111,7 +116,9 @@ internal class PlaybackAudio {
                 .setDefaultRequestProperties(headers)
                 .setConnectTimeoutMs(15000)
                 .setReadTimeoutMs(15000)
-        setProgressiveSource(context, uri, http)
+        val cached = CacheDataSource.Factory().setCache(audioCache(context))
+            .setUpstreamDataSourceFactory(http).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+        setProgressiveSource(context, uri, cached)
     }
 
     private fun setProgressiveSource(context: Context, uri: Uri, source: DataSource.Factory) {
@@ -154,6 +161,10 @@ internal class PlaybackAudio {
                         listener?.onError(error.errorCode, 0)
                     }
                 }
+
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (current() && isPlaying) listener?.onStarted()
+                }
             }
         streamingListener?.let(player::removeListener)
         streamingListener = callbacks
@@ -172,6 +183,8 @@ internal class PlaybackAudio {
                 .setEnableDecoderFallback(true)
                 .setEnableAudioFloatOutput(true)
         return ExoPlayer.Builder(context, renderers)
+            .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(512 * 1024)
+                .setPrioritizeTimeOverSizeThresholds(false).build())
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -188,7 +201,10 @@ internal class PlaybackAudio {
     }
 
     fun start() {
-        if (modern) requireNotNull(streaming).play() else native.start()
+        if (modern) requireNotNull(streaming).play() else {
+            native.start()
+            if (active && native.isPlaying) listener?.onStarted()
+        }
     }
 
     fun pause() {
@@ -202,6 +218,13 @@ internal class PlaybackAudio {
     fun setVolume(value: Float) {
         volume = value
         if (modern) streaming?.volume = value else native.setVolume(value, value)
+    }
+
+    companion object {
+        @Volatile private var cache: SimpleCache? = null
+        @Synchronized private fun audioCache(context: Context): SimpleCache = cache ?: SimpleCache(
+            File(context.cacheDir, "online-audio"), LeastRecentlyUsedCacheEvictor(128L * 1024 * 1024)
+        ).also { cache = it }
     }
 
     fun reset() {

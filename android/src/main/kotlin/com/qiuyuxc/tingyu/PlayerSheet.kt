@@ -52,6 +52,7 @@ class PlayerSheet(ctx: Context) : FrameLayout(ctx), Player.Listener {
     private var boundLyrics = ""
     private var boundPlatformArtwork: ByteArray? = null
     private var boundPlatformTrack: PlatformTrack? = null
+    private var boundActualTrack: AudioTrack? = null
     private var coverGeneration = 0L
     private var coverImage: android.widget.ImageView? = null
     private var coverGlyph: TextView? = null
@@ -827,12 +828,14 @@ class PlayerSheet(ctx: Context) : FrameLayout(ctx), Player.Listener {
         val coverChanged =
             songChanged ||
                 s?.platformArtwork !== boundPlatformArtwork ||
+                s?.actualPlayback !== boundActualTrack ||
                 s?.platformTrack?.cover != boundPlatformTrack?.cover
         boundSong = s
         boundLyrics = s?.lyrics.orEmpty()
         if (lyricsChanged) previewLines = Lrc.parse(boundLyrics)
         boundPlatformArtwork = s?.platformArtwork
         boundPlatformTrack = s?.platformTrack
+        boundActualTrack = s?.actualPlayback
         if (coverChanged) showCover(s)
         titleView!!.text = s?.title ?: ""
         artistView!!.text =
@@ -943,6 +946,7 @@ class PlayerSheet(ctx: Context) : FrameLayout(ctx), Player.Listener {
                         s !== boundSong ||
                             s?.lyrics.orEmpty() != boundLyrics ||
                             s?.platformArtwork !== boundPlatformArtwork ||
+                            s?.actualPlayback !== boundActualTrack ||
                             s?.platformTrack !== boundPlatformTrack
                     ) {
                         bindSong(s)

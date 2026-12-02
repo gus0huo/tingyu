@@ -80,6 +80,23 @@ class MainActivity : ComponentActivity(), Player.Listener {
     private var exitHintAt = 0L
     private var exitHint: Toast? = null
     private var fileUpload: UploadDialog? = null
+    private val lxPluginPicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) lifecycleScope.launch {
+                android.widget.Toast.makeText(this@MainActivity, "正在检查 LX 插件", android.widget.Toast.LENGTH_SHORT).show()
+                val message = try {
+                    val plugin = kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
+                        val input = contentResolver.openInputStream(uri) ?: error("无法读取插件文件")
+                        LxPluginStore.import(applicationContext, input)
+                    }
+                    "已导入：${plugin.name}"
+                } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                catch (error: Exception) { error.message ?: "插件导入失败" }
+                android.widget.Toast.makeText(this@MainActivity, message, android.widget.Toast.LENGTH_LONG).show()
+                rebuild()
+            }
+        }
+    internal fun importLxPlugin() { lxPluginPicker.launch(arrayOf("*/*")) }
     private val cloudFilePicker =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
             if (uris.isNotEmpty()) uploadDialog().documents(uris)

@@ -1,7 +1,6 @@
 package com.qiuyuxc.tingyu
 
 import java.net.URL
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 /** 官方音源因权限不可用时的降级来源。实现不内置任何未授权源地址。 */
@@ -22,6 +21,7 @@ internal data class FallbackStream(
     val bitrate: Int = 0,
     val ext: String = "",
     val headers: Map<String, String>? = null,
+    val notice: String = "第三方音源",
 )
 
 internal object ThirdPartyAudio {
@@ -37,14 +37,10 @@ internal object ThirdPartyAudio {
     private val NEUTRAL_HEADERS =
         mapOf("User-Agent" to "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36")
 
-    /** 匹配缓存：track.key → 第三方结果，避免反复搜索与误匹配。 */
-    private val resolved = ConcurrentHashMap<String, FallbackStream>()
-
+    /** Resolve fresh signed URLs; disabled providers cannot reuse an earlier cached result. */
     fun resolve(track: PlatformTrack): FallbackStream? {
-        resolved[track.key]?.let { return it }
         val hit = provider?.resolve(track) ?: return null
         if (!valid(hit.url)) return null
-        resolved[track.key] = hit
         return hit
     }
 
@@ -56,7 +52,7 @@ internal object ThirdPartyAudio {
             quality = null,
             bitrate = fb.bitrate,
             format = fb.ext.lowercase(),
-            notice = "第三方音源",
+            notice = fb.notice,
             headers = fb.headers ?: NEUTRAL_HEADERS,
         )
 
@@ -66,7 +62,7 @@ internal object ThirdPartyAudio {
                 val address = URL(url)
                 address.protocol in setOf("https", "http") &&
                     address.userInfo == null &&
-                    address.port in setOf(-1, 80, 443) &&
+                    (address.port == -1 || address.port in 1..65535) &&
                     address.host.isNotBlank()
             }
             .getOrDefault(false)

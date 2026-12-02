@@ -42,6 +42,8 @@
 
         <!-- 播放的前台服务。媒体会话和 MediaStyle 通知都在里面 —— 系统"正在播放"
              卡片、锁屏控件、以及原子岛认的就是它。 -->
+        <service android:name="com.qiuyuxc.tingyu.LxPluginService"
+            android:exported="false" android:process=":lx_plugins" />
         <service
             android:name="com.qiuyuxc.tingyu.PlaybackService"
             android:exported="true"
