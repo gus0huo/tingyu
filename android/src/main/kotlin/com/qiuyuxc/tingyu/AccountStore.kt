@@ -151,6 +151,7 @@ internal object AccountStore {
     @Synchronized
     fun disconnect(context: Context, platform: MusicPlatform) {
         AccountVault.remove(context, platform)
+        if (platform == MusicPlatform.KUWO) clearKuwoWebSession()
         PlatformLibraryStore.clear(platform)
         DiscoveryStore.clear(platform)
         Player.get().removePlatform(platform)

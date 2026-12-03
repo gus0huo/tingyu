@@ -25,6 +25,8 @@ internal data class LoginChallenge(
     val device: String = "",
     val web: Boolean = false,
     var authorized: Boolean = false,
+    val image: ByteArray? = null,
+    val state: JSONObject = JSONObject(),
 )
 
 internal enum class LoginStage {
@@ -97,6 +99,8 @@ internal class PlatformLoginClient(
 ) {
     fun create(platform: MusicPlatform): LoginChallenge =
         when (platform) {
+            MusicPlatform.QQ, MusicPlatform.QISHUI -> ExtendedPlatformLogin(transport = PlatformHttp.transport).create(platform)
+            MusicPlatform.KUWO -> error("酷我使用官方网页登录")
             MusicPlatform.NETEASE -> {
                 val device = UUID.randomUUID().toString().replace("-", "")
                 var web = false
@@ -153,6 +157,8 @@ internal class PlatformLoginClient(
 
     fun poll(platform: MusicPlatform, challenge: LoginChallenge): LoginPoll =
         when (platform) {
+            MusicPlatform.QQ, MusicPlatform.QISHUI -> ExtendedPlatformLogin(transport = PlatformHttp.transport).poll(platform, challenge)
+            MusicPlatform.KUWO -> error("酷我使用官方网页登录")
             MusicPlatform.NETEASE -> {
                 if (challenge.authorized) completeNetease(challenge)
                 else {

@@ -179,7 +179,7 @@ internal fun SourceBadge(
 ) {
     val colors = MiuixTheme.colorScheme
     val label =
-        platform?.let { if (it == MusicPlatform.NETEASE) "网易云" else "酷狗" }
+        platform?.let { it.shortName }
             ?: "本地"
     val icon = platform?.icon ?: R.drawable.ic_ent_songs
     Row(
@@ -439,7 +439,7 @@ internal fun musicSourceLine(
 ): LinearLayout {
     val palette = if (dark) Palette.themed(Theme.palette(), true) else Theme.p()
     val label =
-        platform?.let { if (it == MusicPlatform.NETEASE) "网易云" else "酷狗" }
+        platform?.let { it.shortName }
             ?: "本地"
     val line = UI.row(context)
     val badge =

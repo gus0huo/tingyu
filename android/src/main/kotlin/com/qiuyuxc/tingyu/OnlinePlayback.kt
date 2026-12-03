@@ -94,7 +94,11 @@ internal class OnlinePlayback(private val appContext: Context?, original: Platfo
             val platform = track.platformTrack?.platform
             if (platform != null) {
                 val authorization = AccountStore.authorization(context, platform)
-                    ?: throw IOException("未登录${platform.label}")
+                if (authorization == null && platform == MusicPlatform.KUWO) {
+                    return KuwoPlatformApi().stream(requireNotNull(track.platformTrack), AccountStore.quality(context, platform)) to null
+                }
+                if (authorization == null && platform == MusicPlatform.QQ) return ExtraPlatformCatalog.builtin(track) to null
+                if (authorization == null) throw IOException("${platform.label}账号尚未连接")
                 val client = PlatformLibraryClient(authorization.profile, authorization.session)
                 val stream = client.stream(track.platformTrack, AccountStore.quality(context, platform),
                     AccountStore.membership(context, authorization.profile))
@@ -120,14 +124,9 @@ internal class OnlinePlayback(private val appContext: Context?, original: Platfo
                     withTimeout(12_000) {
                         runInterruptible(Dispatchers.IO) {
                             backend?.let { return@runInterruptible it.search(source, originalTrack.title) }
-                            when (source) {
-                                "wy", "kg" -> {
-                                    val platform = if (source == "wy") MusicPlatform.NETEASE else MusicPlatform.KUGOU
-                                    PlatformDiscoveryClient.forPlatform(context, platform).search(originalTrack.title.take(100))
-                                        .items.map(AudioTrack::from)
-                                }
-                                else -> ExtraPlatformCatalog.search(source, originalTrack.title)
-                            }
+                            val platform = requireNotNull(MusicPlatform.fromLx(source))
+                            PlatformDiscoveryClient.forPlatform(context, platform).search(originalTrack.title.take(100))
+                                .items.map(AudioTrack::from)
                         }
                     }
                 } catch (_: TimeoutCancellationException) { emptyList() }

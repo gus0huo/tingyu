@@ -288,7 +288,7 @@ internal class MusicHomeView(
                         ) {
                             UiIcon(platform.icon, colors.primary, Modifier.size(15.dp))
                             UiText(
-                                if (platform == MusicPlatform.NETEASE) "网易云" else "酷狗概念",
+                                platform.shortName,
                                 size = 12,
                                 color = colors.primary,
                                 maxLines = 1,

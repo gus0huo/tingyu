@@ -87,7 +87,7 @@ internal fun HeartRadioView(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     UiIcon(platform.icon, MiuixTheme.colorScheme.primary, Modifier.size(17.dp))
-                    UiText(if (platform == MusicPlatform.NETEASE) "网易云" else "酷狗", size = 12)
+                    UiText(platform.shortName, size = 12)
                     UiIcon(
                         R.drawable.ic_chevron_down,
                         MiuixTheme.colorScheme.onSurfaceVariantSummary,

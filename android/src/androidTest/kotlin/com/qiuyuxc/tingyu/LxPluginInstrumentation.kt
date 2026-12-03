@@ -10,7 +10,8 @@ import org.json.JSONObject
 /** Dependency-free device checks: am instrument -w ...test/...LxPluginInstrumentation */
 class LxPluginInstrumentation : Instrumentation() {
     private var samplePath: String? = null
-    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); samplePath = arguments?.getString("script"); start() }
+    private var checkCatalogs = false
+    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); samplePath = arguments?.getString("script"); checkCatalogs = arguments?.getString("catalogs") == "true"; start() }
     private var passed = 0
     private fun verify(condition: Boolean, message: String) { check(condition) { message }; passed++ }
     private fun plugin(name: String, url: String = "https://example.com/test.mp3", extra: String = "") = """
@@ -35,6 +36,36 @@ class LxPluginInstrumentation : Instrumentation() {
         val summary = Bundle()
         var resultCode = android.app.Activity.RESULT_OK
         try {
+            for (platform in MusicPlatform.entries) {
+                val track = PlatformTrack(platform, "42", "曲目", "歌手", audioId = "123", fileId = "media")
+                verify(PlatformState.track(PlatformState.track(track)) == track, "Platform track restoration failed: ${platform.id}")
+            }
+            val qishuiList = PlatformPlaylist(MusicPlatform.QISHUI, "42", "歌单", 1, ownerId = "owner")
+            verify(PlatformState.playlist(PlatformState.playlist(qishuiList)) == qishuiList, "Qishui owner was lost on route restoration")
+            if (checkCatalogs) {
+                for (platform in MusicPlatform.entries.filter { it.extended }) {
+                    val api = ExtendedPlatformApi.create(platform, "")
+                    val status = runCatching {
+                        val songs = api.search("晴天", 0).items
+                        check(songs.isNotEmpty() && songs.all { it.platform == platform && it.id.isNotBlank() && it.title.isNotBlank() })
+                        "通过: ${songs.size} 首，首项 ${songs.first().title} / ${songs.first().artist}"
+                    }.getOrElse { "未通过: ${it.message?.take(120)}" }
+                    summary.putString("catalog.${platform.id}", status)
+                    summary.putString("charts.${platform.id}", runCatching {
+                        val chart = api.charts().first()
+                        val songs = api.chartSongs(chart, 0, 20).items
+                        check(songs.isNotEmpty())
+                        "通过: ${chart.name} ${songs.size} 首"
+                    }.getOrElse { "未通过: ${it.message?.take(120)}" })
+                }
+                for (platform in listOf(MusicPlatform.QQ, MusicPlatform.QISHUI)) {
+                    summary.putString("qr.${platform.id}", runCatching {
+                        val qr = ExtendedPlatformLogin().create(platform)
+                        check(qr.image?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) } != null)
+                        "通过: 可解码的二维码图片"
+                    }.getOrElse { "未通过: ${it.message?.take(120)}" })
+                }
+            }
             prefs.edit().clear().commit()
             val first = LxPluginStore.import(context, plugin("LX fixture A").byteInputStream())
             verify(first.sources.has("wy"), "Initialization did not return sources")

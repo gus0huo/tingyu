@@ -1,5 +1,31 @@
 # 听屿 Android 验证记录
 
+## 2026-12-03 · 0.13.0 五平台接入测试版
+
+新增 QQ、酷我、汽水账号和目录入口，保留网易云、酷狗概念版与 LX 同平台优先换源流程。
+平台之间尚未实现全部功能对齐，详见 [平台能力说明](../docs/android-platforms.md)。
+
+| 检查 | 结果 |
+| --- | --- |
+| 单元测试 | 272 项通过，0 失败、0 错误、0 跳过；新增 20 项平台协议、权限、分页和签名检查 |
+| Debug Lint | app 115 Warning / 8 Hint，无 Error / Fatal；lintDebug 通过 |
+| 构建 | testDebugUnitTest、lintDebug、assembleDebug、assembleDebugAndroidTest 通过 |
+| 设备检查 | Android 17 / API 37 模拟器，最终 APK 22 项运行检查通过，包括 LX 和真实引擎换源夹具 |
+| 公开搜索 | QQ 30 首、酷我 30 首、汽水 20 首有效目录结果；酷我返回的 HTML 空格已清理 |
+| 榜单 | QQ、酷我、汽水各读取 20 首曲目 |
+| 二维码 | QQ 和汽水返回可解码的二维码图片；没有代用户确认登录 |
+| 包名与版本 | com.qiuyuxc.tingyu.opensource，0.13.0 / versionCode 29；Debug 测试签名 |
+| 签名 | APK 验证通过，与上一份 0.12.11-LX Debug APK 的证书 SHA-256 相同 |
+
+首先使用独立包名验证，再确认模拟器没有正式包后安装最终 APK，重新完成上述设备检查。
+检查结束后移除本次安装的应用与测试包，并关闭本次启动的模拟器。未连接用户手机。
+实际产物与 SHA-256 见 [validation/0.13.0.json](validation/0.13.0.json)。
+日志：`build/lx-validation/platform-final.log`、`platform-final-device.log`。
+
+尚未验收真实账号授权、歌单完整性、收藏及评论写入、平台真实歌曲取址和人工试听。
+酷我仅接入账号推荐歌单，未接入自建、收藏和喜欢列表；汽水未接入专用喜欢列表、收藏写入和评论。
+新增平台会员状态保持未知。此包作为测试版交付，不作为三平台全功能完成的证明。
+
 ## 2026-12-02 · LX 插件与自动换源开发验证
 
 本次为源码功能开发，版本仍为 0.12.11，未提交或发布正式版本。

@@ -146,11 +146,11 @@ internal fun MainActivity.showPlatformTrackActions(track: PlatformTrack) {
         .item(R.drawable.ic_media_play, "播放歌曲") { playPlatformTracks(listOf(track), 0) }
         .item(
             if (liked) R.drawable.ic_favorite else R.drawable.ic_favorite_outline,
-            if (liked) "取消喜欢" else "喜欢这首歌",
+            if (!track.platform.canWriteFavorites) "收藏写入暂不支持" else if (liked) "取消喜欢" else "喜欢这首歌",
         ) {
             togglePlatformFavorite(track, desired = !liked)
         }
-        .item(R.drawable.ic_comment, "查看评论") { openComments(track) }
+        .item(R.drawable.ic_comment, if (track.platform.canReadComments) "查看评论" else "评论暂不支持") { openComments(track) }
         .item(R.drawable.ic_quality, "调整音质") { showAudioQualityOptions(track.platform, track) }
         .show()
 }
@@ -160,6 +160,10 @@ private val favoriteRequests = mutableStateMapOf<String, Unit>()
 internal fun favoritePending(track: PlatformTrack) = track.key in favoriteRequests
 
 internal fun MainActivity.togglePlatformFavorite(track: PlatformTrack, desired: Boolean? = null) {
+    if (!track.platform.canWriteFavorites) {
+        Toast.makeText(this, "${track.platform.label}暂未接入收藏写入接口", Toast.LENGTH_LONG).show()
+        return
+    }
     val profile = AccountStore.accounts(this).firstOrNull { it.platform == track.platform }
     if (profile == null) {
         deferFavoriteLogin(track, desired ?: true)

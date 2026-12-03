@@ -684,7 +684,8 @@ class Player private constructor() {
                                 val client = result.client ?: AccountStore.authorization(context, track.platform)?.let {
                                     PlatformLibraryClient(it.profile, it.session)
                                 }
-                                client?.lyrics(track).orEmpty()
+                                client?.lyrics(track) ?: if (track.platform.extended)
+                                    ExtendedPlatformApi.create(track.platform, "").lyrics(track) else ""
                             }.getOrDefault("")
                         }
                         ensureActive()

@@ -17,6 +17,7 @@ internal class PlatformLibraryClient(
     private val playlistIds = ConcurrentHashMap<String, List<String>>()
     private val knownTracks = ConcurrentHashMap<String, PlatformTrack>()
     private var neteaseCookie = session
+    private val extended = if (profile.platform.extended) ExtendedPlatformApi.create(profile.platform, session) else null
     var resolvedMembership: PlatformMembership? = null
         private set
 
@@ -45,10 +46,21 @@ internal class PlatformLibraryClient(
                     kugouSession.put("dfid", UUID.randomUUID().toString().replace("-", "").take(24))
                 }
             }
+            else -> require(JSONObject(session).optString("userid") == profile.userId) { "平台账号凭据不匹配，请重新登录" }
         }
     }
 
     fun loadLibrary(progress: (String) -> Unit = {}): PlatformLibrary {
+        if (extended != null) {
+            progress("正在读取${profile.platform.shortName}账号歌单…")
+            val lists = collectPages { page -> playlists(page) }.distinctBy { it.id }
+            val favorite = lists.firstOrNull { it.favorites }
+            val songs = favorite?.let { favoriteTracks(it) }.orEmpty()
+            return PlatformLibrary(lists, songs.associateBy { it.key },
+                if (profile.platform == MusicPlatform.KUWO) listOf("当前读取账号推荐歌单；自建、收藏歌单和喜欢列表尚未接入")
+                else if (favorite == null) listOf("平台尚未返回可识别的喜欢歌单；保留其他账号歌单") else emptyList(),
+                favoritesReady = favorite != null)
+        }
         playlistIds.clear()
         knownTracks.clear()
         progress("正在同步歌单…")
@@ -150,6 +162,7 @@ internal class PlatformLibraryClient(
 
     fun playlists(page: Int = 0, type: Int = 2): PlatformPage<PlatformPlaylist> {
         require(page >= 0)
+        extended?.let { return it.playlists(page) }
         return when (profile.platform) {
             MusicPlatform.NETEASE -> {
                 val json =
@@ -205,11 +218,13 @@ internal class PlatformLibraryClient(
                     ),
                 )
             }
+            else -> requireNotNull(extended).playlists(page)
         }
     }
 
     fun tracks(playlist: PlatformPlaylist, page: Int = 0): PlatformPage<PlatformTrack> {
         require(playlist.platform == profile.platform && page >= 0)
+        extended?.let { return it.tracks(playlist, page) }
         return when (profile.platform) {
             MusicPlatform.NETEASE -> {
                 val ids =
@@ -285,6 +300,7 @@ internal class PlatformLibraryClient(
                     hasMore(data, items.length(), page, TRACK_PAGE_SIZE),
                 )
             }
+            else -> requireNotNull(extended).tracks(playlist, page)
         }
     }
 
@@ -324,6 +340,7 @@ internal class PlatformLibraryClient(
                 checkKugou(response.json, "会员信息读取")
                 PlatformAudioJson.kugouMembership(response.json)
             }
+            else -> requireNotNull(extended).membership()
         }
 
     fun stream(
@@ -333,6 +350,7 @@ internal class PlatformLibraryClient(
     ): PlatformStream {
         require(track.platform == profile.platform)
         require(quality in AudioQuality.forPlatform(profile.platform)) { "这个平台不提供该音质" }
+        extended?.let { return it.stream(track, quality) }
         if (profile.platform == MusicPlatform.NETEASE) {
             val data =
                 JSONObject()
@@ -602,6 +620,7 @@ internal class PlatformLibraryClient(
                     )
                 }
             }
+            else -> requireNotNull(extended).setFavorite(track, favorite, library)
         }
     }
 
@@ -647,6 +666,7 @@ internal class PlatformLibraryClient(
                     String(Base64.getDecoder().decode(json.optString("content")), Charsets.UTF_8)
                 }
             }
+            else -> requireNotNull(extended).lyrics(track)
         }
 
     private fun lyricRequest(path: String, values: Map<String, String>): JSONObject {

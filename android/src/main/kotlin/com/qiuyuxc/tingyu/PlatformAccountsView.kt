@@ -104,7 +104,7 @@ internal class PlatformAccountsView(private val act: MainActivity) : MiuixView(a
                                         it.nickname +
                                             if (identitySettings.source == platform.id) " · 主账号"
                                             else ""
-                                    } ?: "同步歌单与喜欢的歌曲",
+                                    } ?: platform.connectionHint,
                                     size = 12,
                                     color = colors.onSurfaceVariantSummary,
                                     maxLines = 1,

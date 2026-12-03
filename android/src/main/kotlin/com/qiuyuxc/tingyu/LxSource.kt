@@ -59,7 +59,7 @@ internal data class LxSource(
             json.optJSONObject("sources") ?: JSONObject(), json.optBoolean("enabled", true),
             json.optString("origin"), json.optString("updateError"))
 
-        fun source(track: PlatformTrack) = if (track.platform == MusicPlatform.NETEASE) "wy" else "kg"
+        fun source(track: PlatformTrack) = track.platform.lxId
 
         fun musicInfo(track: PlatformTrack): JSONObject = JSONObject().apply {
             put("id", track.id); put("songmid", track.id); put("source", source(track))
@@ -67,6 +67,11 @@ internal data class LxSource(
             put("interval", "%02d:%02d".format(track.durationMs / 60000, track.durationMs / 1000 % 60))
             put("duration", track.durationMs / 1000.0)
             put("albumId", track.albumId); put("img", track.cover)
+            if (track.platform == MusicPlatform.QQ) {
+                put("songId", track.audioId.toLongOrNull() ?: 0L)
+                put("strMediaMid", track.fileId.ifBlank { track.id }); put("mediaMid", track.fileId.ifBlank { track.id })
+                put("albumMid", track.albumId)
+            }
             if (track.platform == MusicPlatform.KUGOU) {
                 put("hash", track.id); put("album_id", track.albumId)
                 put("album_audio_id", track.audioId)

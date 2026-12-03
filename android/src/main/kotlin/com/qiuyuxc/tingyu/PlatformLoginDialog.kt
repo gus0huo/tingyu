@@ -34,6 +34,10 @@ internal fun PlatformLoginDialog(
     dismiss: () -> Unit,
     connected: (AuthorizedAccount) -> Unit,
 ) {
+    if (platform == MusicPlatform.KUWO) {
+        PlatformWebLoginDialog(dismiss, connected)
+        return
+    }
     var attempt by remember(platform) { mutableIntStateOf(0) }
     var bitmap by remember(platform, attempt) { mutableStateOf<Bitmap?>(null) }
     var status by remember(platform, attempt) { mutableStateOf("正在获取登录二维码…") }
@@ -46,8 +50,11 @@ internal fun PlatformLoginDialog(
                 retainedChallenge?.takeIf { it.authorized }
                     ?: withContext(Dispatchers.IO) { client.create(platform) }
                         .also { retainedChallenge = it }
-            bitmap = withContext(Dispatchers.Default) { qrBitmap(challenge.url) }
-            status = "使用${platform.label} App 扫码"
+            bitmap = withContext(Dispatchers.Default) {
+                challenge.image?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    ?: qrBitmap(challenge.url)
+            }
+            status = if (platform == MusicPlatform.QQ) "使用 QQ App 扫码" else if (platform == MusicPlatform.QISHUI) "使用抖音 App 扫码授权汽水音乐" else "使用${platform.label} App 扫码"
             val expires = System.currentTimeMillis() + 180000
             var failures = 0
             while (System.currentTimeMillis() < expires) {
@@ -150,7 +157,7 @@ internal fun PlatformLoginDialog(
             Spacer(Modifier.height(20.dp))
             UiText(status, size = 14, weight = FontWeight.Medium)
             Spacer(Modifier.height(10.dp))
-            UiText("用另一台设备扫码，在平台 App 中确认登录。", size = 12, color = colors.onSurfaceVariantSummary)
+            UiText(if (platform == MusicPlatform.QISHUI) "用另一台设备的抖音扫码并确认汽水授权。" else if (platform == MusicPlatform.QQ) "用另一台设备的 QQ 扫码并确认 QQ 音乐授权。" else "用另一台设备扫码，在平台 App 中确认登录。", size = 12, color = colors.onSurfaceVariantSummary)
             Spacer(Modifier.height(22.dp))
             if (retry)
                 MiuixButton(

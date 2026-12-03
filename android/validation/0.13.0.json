@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-03",
+  "versionName": "0.13.0",
+  "versionCode": 29,
+  "applicationId": "com.qiuyuxc.tingyu.opensource",
+  "variant": "debug",
+  "releaseStatus": "local-test-build",
+  "artifact": {
+    "name": "Tingyu-0.13.0-debug.apk",
+    "bytes": 20806447,
+    "sha256": "edb3d6cd2e1a15e62e3e8a6397f02a5d0c5475e797503c0c7521a0873da93990",
+    "certificateSha256": "138df958e3cab73809ced55715e5eb0be611b268c04eee95fc9c92673dae0b21",
+    "matchesPreviousLxDebugCertificate": true
+  },
+  "unitTests": {
+    "tests": 272,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "lint": {
+    "result": "passed",
+    "warnings": 115,
+    "hints": 8,
+    "errors": 0
+  },
+  "emulator": {
+    "android": 17,
+    "api": 37,
+    "runtimeChecksPassed": 22,
+    "finalDeliveryApkTested": true,
+    "publicSearch": {
+      "qq": 30,
+      "kuwo": 30,
+      "qishui": 20
+    },
+    "chartTracks": {
+      "qq": 20,
+      "kuwo": 20,
+      "qishui": 20
+    },
+    "qrImageDecoded": [
+      "qq",
+      "qishui"
+    ]
+  },
+  "notVerified": [
+    "Real-account authorization completion",
+    "Account playlist completeness",
+    "Favorite and comment writes with a real account",
+    "Remote song playback and listening",
+    "Phone installation and background playback"
+  ],
+  "limitations": [
+    "Kuwo account feed is recommendation playlists, not a personal library",
+    "Kuwo favorites and comment writes are unavailable",
+    "Qishui favorites and comments are unavailable",
+    "Qishui playback requires an enabled qs LX script",
+    "New platform membership remains unknown"
+  ]
+}

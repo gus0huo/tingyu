@@ -30,6 +30,7 @@ internal data class PlatformPlaylist(
     val owned: Boolean = false,
     val listId: String = id,
     val type: Int = 0,
+    val ownerId: String = "",
 )
 
 internal data class PlatformPage<T>(val items: List<T>, val more: Boolean)

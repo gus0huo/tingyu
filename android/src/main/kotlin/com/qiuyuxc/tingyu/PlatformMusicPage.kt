@@ -414,8 +414,8 @@ internal class PlatformMusicPage(
             ) {
                 if (profile == null)
                     item {
-                        StatusCard("连接${platform.label}", "同步喜欢的歌曲和歌单，在这里直接播放。") {
-                            MiuixButton("扫码连接") { act.connectPlatform(platform) }
+                        StatusCard("连接${platform.label}", platform.connectionHint) {
+                            MiuixButton(if (platform == MusicPlatform.KUWO) "网页登录" else "扫码连接") { act.connectPlatform(platform) }
                         }
                     }
                 if (loading || tracksLoading)
@@ -548,7 +548,7 @@ internal class PlatformMusicPage(
                             if (playlists.isNotEmpty()) {
                                 item {
                                     UiText(
-                                        title,
+                                        if (platform == MusicPlatform.KUWO) "账号推荐歌单" else title,
                                         Modifier.padding(top = 12.dp),
                                         size = 17,
                                         weight = FontWeight.SemiBold,
@@ -745,7 +745,7 @@ private fun TrackRow(
                 if (liked) R.drawable.ic_favorite else R.drawable.ic_favorite_outline,
                 if (liked) "取消收藏${track.title}" else "收藏${track.title}",
                 diameter = 44.dp,
-                enabled = favoriteEnabled,
+                enabled = favoriteEnabled && track.platform.canWriteFavorites,
                 onClick = favorite,
             )
     }
