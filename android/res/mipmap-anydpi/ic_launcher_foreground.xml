@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="192" android:viewportHeight="192">
+    <group android:translateX="32" android:translateY="32">
+        <path android:pathData="M90 24C67 9 35 19 23 43 8 71 26 103 56 108 85 113 110 91 106 67 103 48 74 39 60 51 48 61 52 79 65 80 77 81 81 70 76 61L67 21"
+            android:fillColor="@android:color/transparent" android:strokeColor="@color/launcher_symbol"
+            android:strokeWidth="13" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

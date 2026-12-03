@@ -58,7 +58,6 @@ internal object PlatformState {
             putBoolean("owned", list.owned)
             putString("listId", list.listId)
             putInt("type", list.type)
-            putString("ownerId", list.ownerId)
         }
 
     fun playlist(state: Bundle): PlatformPlaylist? {
@@ -74,7 +73,6 @@ internal object PlatformState {
             state.getBoolean("owned"),
             state.getString("listId") ?: id,
             state.getInt("type"),
-            state.getString("ownerId").orEmpty(),
         )
     }
 }

@@ -44,19 +44,19 @@ class OnlinePlaybackTest {
     }
     @Test fun crossSearchStartsOnlyAfterEverySamePlatformSourceFailedAndStudioPrecedesLive() = runBlocking {
         val backend = Backend().apply {
-            choices = choices + mapOf("kg" to listOf("kg-plugin"), "kw" to listOf("kw-plugin"))
-            tracks = mapOf("kg" to listOf(AudioTrack("kg", "studio", "Song", "Artist", durationMs = 180000)),
-                "kw" to listOf(AudioTrack("kw", "live", "Song (Live)", "Artist", durationMs = 180000)))
-            results["kg:studio:kg-plugin"] = stream(); results["kw:live:kw-plugin"] = stream()
+            choices = choices + mapOf("kg" to listOf("kg-plugin"))
+            tracks = mapOf("kg" to listOf(AudioTrack("kg", "studio", "Song", "Artist", durationMs = 180000),
+                AudioTrack("kg", "live", "Song (Live)", "Artist", durationMs = 180000)))
+            results["kg:studio:kg-plugin"] = stream(); results["kg:live:kg-plugin"] = stream()
         }
         val session = OnlinePlayback(null, original, backend)
         val first = session.next()
         assertEquals(listOf("resolve:wy:42:primary", "resolve:wy:42:backup", "resolve:wy:42:builtin"), backend.calls.take(3))
-        assertEquals(4, backend.calls.count { it.startsWith("search:") })
+        assertEquals(1, backend.calls.count { it.startsWith("search:") })
         assertEquals("studio", first.track.id); assertTrue(first.sameVersion)
         val second = session.next()
         assertEquals("live", second.track.id); assertFalse(second.sameVersion)
-        assertEquals(4, backend.calls.count { it.startsWith("search:") })
+        assertEquals(1, backend.calls.count { it.startsWith("search:") })
         val error = runCatching { session.next() }.exceptionOrNull()
         assertTrue(error is OnlineExhausted)
     }

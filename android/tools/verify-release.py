@@ -92,16 +92,20 @@ def launcher_files(resource_table):
             icon = name[1] if name else None
         if icon is None:
             continue
-        value = re.fullmatch(r"\s*\(([^)]+)\) \(file\) (res/\S+) type=PNG\s*", line)
+        value = re.fullmatch(r"\s*\(([^)]+)\) \(file\) (res/\S+) type=(PNG|XML)\s*", line)
         if value is None:
             continue
-        density = value[1].split("-", 1)[0]
-        if density in densities:
+        density = value[1] if value[3] == "XML" else value[1].split("-", 1)[0]
+        if density in densities or density.startswith("anydpi"):
             key = (density, icon)
             require(key not in files, f"Duplicate launcher resource: {key}")
             files[key] = value[2]
     expected = {(density, icon) for density in densities for icon in ("ic_launcher", "ic_launcher_foreground")}
-    require(files.keys() == expected, "Missing density-specific launcher icons")
+    if any(config.startswith("anydpi") for config, _ in files):
+        require(any(name == "ic_launcher" for _, name in files) and
+                any(name == "ic_launcher_foreground" for _, name in files), "Missing vector launcher icons")
+    else:
+        require(files.keys() == expected, "Missing density-specific launcher icons")
     return files
 
 
@@ -188,6 +192,18 @@ def verify_apk(path, certificate, artifacts_only):
                 native.append(entry.filename)
         icons = launcher_files(command("aapt2", "dump", "resources", str(path)))
         for (density, name), entry in icons.items():
+            if entry.endswith(".xml"):
+                source = ANDROID / "res" / f"mipmap-{density}" / f"{name}.xml"
+                if not source.is_file() and density.endswith("-v4"):
+                    source = ANDROID / "res" / f"mipmap-{density[:-3]}" / f"{name}.xml"
+                require(source.is_file(), f"Missing vector source: {entry}")
+                tree = command("aapt2", "dump", "xmltree", str(path), "--file", entry)
+                root = ET.parse(source).getroot()
+                require(root.tag in tree, f"Launcher resource type differs: {entry}")
+                for vector_path in root.iter("path"):
+                    data = vector_path.get("{http://schemas.android.com/apk/res/android}pathData")
+                    require(data and data in tree, f"Launcher vector path differs: {entry}")
+                continue
             with Image.open(BytesIO(archive.read(entry))) as actual, Image.open(ANDROID / "res" / f"mipmap-{density}" / f"{name}.png") as source:
                 actual, source = actual.convert("RGBA"), source.convert("RGBA")
                 require(actual.size == source.size and actual.tobytes() == source.tobytes(), f"Launcher icon differs: {entry}")
@@ -195,7 +211,9 @@ def verify_apk(path, certificate, artifacts_only):
         "version": fields["versionName"], "version_code": int(fields["versionCode"]),
         "application_id": fields["name"], "debuggable": False, "project_license": "GPL-3.0-only",
         "signature_verified": True, "certificate_sha256": certificate, "zip_crc_verified": True,
-        "native_libraries_aligned_16kb": native, "launcher_pngs_verified": len(icons),
+        "native_libraries_aligned_16kb": native,
+        "launcher_pngs_verified": sum(entry.endswith(".png") for entry in icons.values()),
+        "launcher_vectors_verified": sum(entry.endswith(".xml") for entry in icons.values()),
         "license_assets_verified": len(licenses), "license_assets_sha256": {p.name: digest(p.read_bytes()) for p in licenses},
         "repositories": REPOSITORIES, "file_upload_code_present": True,
         "apk": {"file": path.name, "bytes": path.stat().st_size, "sha256": digest(path.read_bytes())},

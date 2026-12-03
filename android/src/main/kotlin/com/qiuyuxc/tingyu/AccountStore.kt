@@ -17,6 +17,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
+import org.json.JSONArray
 
 /** Only public profile data enters preferences. Login credentials live in noBackupFilesDir. */
 internal object AccountStore {
@@ -25,6 +26,37 @@ internal object AccountStore {
 
     private fun prefs(context: Context) =
         context.getSharedPreferences("music_accounts", Context.MODE_PRIVATE)
+
+    @Synchronized
+    fun removeUnsupported(context: Context) {
+        val supported = MusicPlatform.entries.map { it.id }.toSet()
+        val settings = prefs(context)
+        val prefixes = listOf("profile.", "membership.", "quality.", "favorites.reverse.")
+        val obsolete = settings.all.keys.filter { key ->
+            prefixes.firstOrNull(key::startsWith)?.let { key.removePrefix(it) !in supported } == true
+        }
+        val edit = settings.edit()
+        obsolete.forEach(edit::remove)
+        val identity = settings.getString("identitySource", null)
+        if (identity != null && identity != IdentitySettings.LOCAL && identity !in supported)
+            edit.putString("identitySource", IdentitySettings.LOCAL)
+        check(edit.commit()) { "旧账号设置清理失败" }
+        val history = context.getSharedPreferences("history", Context.MODE_PRIVATE)
+        runCatching { JSONArray(history.getString("recent", "[]")) }.getOrNull()?.let { recent ->
+            val retained = JSONArray()
+            for (index in 0 until recent.length()) {
+                val key = recent.optString(index)
+                if (!key.startsWith("platform:") || MusicPlatform.fromId(key.split(':').getOrNull(1)) != null)
+                    retained.put(key)
+            }
+            if (retained.length() != recent.length()) check(history.edit().putString("recent", retained.toString()).commit())
+        }
+        val removedSession = AccountVault.removeUnsupported(context, supported)
+        if (obsolete.isNotEmpty() || removedSession) {
+            android.webkit.CookieManager.getInstance().apply { removeAllCookies(null); flush() }
+            revision++
+        }
+    }
 
     fun settings(context: Context): IdentitySettings =
         prefs(context).let {
@@ -151,7 +183,6 @@ internal object AccountStore {
     @Synchronized
     fun disconnect(context: Context, platform: MusicPlatform) {
         AccountVault.remove(context, platform)
-        if (platform == MusicPlatform.KUWO) clearKuwoWebSession()
         PlatformLibraryStore.clear(platform)
         DiscoveryStore.clear(platform)
         Player.get().removePlatform(platform)
@@ -244,6 +275,14 @@ private object AccountVault {
 
     private fun file(context: Context, platform: MusicPlatform) =
         AtomicFile(File(context.noBackupFilesDir, "platform-accounts/${platform.id}.bin"))
+
+    fun removeUnsupported(context: Context, supported: Set<String>): Boolean {
+        val directory = File(context.noBackupFilesDir, "platform-accounts")
+        var removed = false
+        directory.listFiles()?.filter { it.isFile && it.name.matches(Regex("[a-z][a-z0-9_-]*\\.bin(?:\\.bak|\\.new)?")) }
+            ?.filter { it.name.substringBefore(".bin") !in supported }?.forEach { removed = it.delete() || removed }
+        return removed
+    }
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

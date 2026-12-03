@@ -29,11 +29,7 @@ internal enum class AudioQuality(
     KUGOU_TAPE("kugou-tape", "蝰蛇母带", "", "viper_tape");
 
     fun platformId(platform: MusicPlatform) =
-        when (platform) {
-            MusicPlatform.NETEASE -> netease
-            MusicPlatform.KUGOU -> kugou
-            else -> when (this) { STANDARD -> "128k"; HIGH -> "320k"; LOSSLESS -> "flac"; HIRES -> "flac24bit"; else -> "" }
-        }
+        if (platform == MusicPlatform.NETEASE) netease else kugou
 
     fun label(platform: MusicPlatform) =
         if (platform == MusicPlatform.KUGOU && this == HIGH) "高品" else label
@@ -50,8 +46,8 @@ internal enum class AudioQuality(
                     MASTER -> MembershipTier.SVIP
                     else -> null
                 }
-            platform == MusicPlatform.KUGOU && (this == LOSSLESS || this == HIRES) -> MembershipTier.VIP
-            platform == MusicPlatform.KUGOU && this in listOf(KUGOU_SUPER, KUGOU_CLEAR, KUGOU_ATMOS, KUGOU_TAPE) -> MembershipTier.SVIP
+            this == LOSSLESS || this == HIRES -> MembershipTier.VIP
+            this in listOf(KUGOU_SUPER, KUGOU_CLEAR, KUGOU_ATMOS, KUGOU_TAPE) -> MembershipTier.SVIP
             else -> null
         }
 

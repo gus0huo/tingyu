@@ -3,8 +3,6 @@ package com.qiuyuxc.tingyu
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -163,9 +161,9 @@ internal class MusicSourcesView(
                             .padding(vertical = 14.dp, horizontal = 8.dp),
                 )
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(
-                    Modifier.width(138.dp)
+                    Modifier.weight(1f)
                         .clip(RoundedCornerShape(20.dp))
                         .background(colors.tertiaryContainer)
                         .clickable(onClickLabel = "打开本地曲库", onClick = local)
@@ -184,7 +182,7 @@ internal class MusicSourcesView(
                 MusicPlatform.entries.forEach { source ->
                     val account = accounts.firstOrNull { it.platform == source }
                     Column(
-                        Modifier.width(138.dp)
+                        Modifier.weight(1f)
                             .clip(RoundedCornerShape(20.dp))
                             .background(colors.surfaceContainer)
                             .clickable(
@@ -200,7 +198,7 @@ internal class MusicSourcesView(
                         )
                         Spacer(Modifier.height(9.dp))
                         UiText(
-                            source.shortName,
+                            if (source == MusicPlatform.NETEASE) "网易云" else "酷狗",
                             size = 13,
                             weight = FontWeight.Medium,
                             maxLines = 1,

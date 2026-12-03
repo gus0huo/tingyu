@@ -32,12 +32,7 @@ internal object PlatformAudioTransport {
     fun headers(platform: MusicPlatform): Map<String, String> =
         if (platform == MusicPlatform.NETEASE)
             mapOf("Referer" to "https://music.163.com/", "User-Agent" to NETEASE_USER_AGENT)
-        else when (platform) {
-            MusicPlatform.KUGOU -> mapOf("User-Agent" to "Android15-1070-11440-46-0-DiscoveryDRADProtocol-wifi")
-            MusicPlatform.QQ -> mapOf("User-Agent" to "Mozilla/5.0", "Referer" to "https://y.qq.com/")
-            MusicPlatform.KUWO -> mapOf("User-Agent" to "Mozilla/5.0", "Referer" to "https://www.kuwo.cn/")
-            else -> mapOf("User-Agent" to "Tingyu")
-        }
+        else mapOf("User-Agent" to "Android15-1070-11440-46-0-DiscoveryDRADProtocol-wifi")
 }
 
 /**

@@ -1,0 +1,4 @@
+主标识仅保留居中回旋音符的线条，无底板、无投影、无背景。
+Music-黑色.svg：浅色背景使用；Music-白色.svg：深色背景使用。
+Music-自适应.svg：独立显示时通过 prefers-color-scheme 跟随系统主题；应用内部通过当前主题切换。
+原始图形均为 SVG 路径，系统 ICO/PNG 是同一图形为 Windows 所需格式的导出。

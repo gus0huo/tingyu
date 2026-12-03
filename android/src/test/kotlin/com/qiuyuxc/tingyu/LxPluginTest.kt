@@ -5,6 +5,22 @@ import org.junit.Test
 import org.json.JSONObject
 
 class LxPluginTest {
+    @Test fun onlySupportedPlatformsCanBeDeclaredOrSelected() {
+        assertEquals(listOf("wy", "kg"), LxSource.PLATFORMS.keys.toList())
+        assertEquals(listOf("netease", "kugou"), MusicPlatform.entries.map { it.id })
+        val mixed = JSONObject("""{"wy":{"actions":["musicUrl"],"qualitys":["128k"]},"unsupported":{"actions":["musicUrl"],"qualitys":["128k"]}}""")
+        assertEquals(setOf("wy"), LxSource.supportedSources(mixed).keys().asSequence().toSet())
+        assertNull(LxSource.quality(mixed, "unsupported", "128k"))
+        val stored = LxSource("id", "plugin", "1", "", "", sources = mixed)
+        assertEquals(setOf("wy"), LxSource.fromJson(stored.json()).sources.keys().asSequence().toSet())
+    }
+
+    @Test fun removedPlatformsNeverReappearAsLocalHistoryItems() {
+        val old = JSONObject("""{"key":"platform:retired:42","title":"Song","platform":"retired","id":"42"}""")
+        assertThrows(IllegalArgumentException::class.java) { HeardSong.from(old) }
+        assertEquals(MusicPlatform.NETEASE, HeardSong.from(old.put("platform", "netease")).platform)
+        assertNull(HeardSong.from(old.put("platform", JSONObject.NULL)).platform)
+    }
     @Test fun sourceOrderingKeepsPreferredThenOtherScriptsThenBuiltin() {
         assertEquals(listOf("b", "a", "builtin"), SourceOrder.candidates("b", listOf("a", "b", "a"), true))
         assertEquals(listOf("builtin", "a", "b"), SourceOrder.candidates("builtin", listOf("a", "b"), true))
@@ -25,13 +41,13 @@ class LxPluginTest {
         val sources = JSONObject("""{"wy":{"actions":["musicUrl"],"qualitys":["128k","flac"]},"kg":{"actions":["lyric"],"qualitys":["128k"]}}""")
         assertEquals("128k", LxSource.quality(sources, "wy", "320k"))
         assertEquals("flac", LxSource.quality(sources, "wy", "flac24bit"))
-        assertNull(LxSource.quality(sources, "kg", "128k")); assertNull(LxSource.quality(sources, "qs", "flac"))
+        assertNull(LxSource.quality(sources, "kg", "128k")); assertNull(LxSource.quality(sources, "unsupported", "flac"))
     }
     @Test fun lyricsAndLiveVersionsNeverOutrankAnIdenticalRecording() {
         val original = AudioTrack("wy", "1", "歌名", "歌手", durationMs = 180000)
-        val live = AudioTrack("kw", "2", "歌名 (Live)", "歌手", durationMs = 180000)
+        val live = AudioTrack("kg", "2", "歌名 (Live)", "歌手", durationMs = 180000)
         val studio = AudioTrack("kg", "3", "歌名", "歌手", durationMs = 186000)
-        val wrong = AudioTrack("tx", "4", "另一首", "歌手", durationMs = 180000)
+        val wrong = AudioTrack("kg", "4", "另一首", "歌手", durationMs = 180000)
         val result = CrossTrackMatcher.rank(original, listOf(live, studio, wrong, studio))
         assertEquals(listOf("3", "2"), result.map { it.track.id })
         assertTrue(result.first().sameVersion); assertFalse(result.last().sameVersion)
@@ -51,16 +67,6 @@ class LxPluginTest {
         ordinary.reset(); assertTrue(ordinary.shouldSkip(OnlineFailureKind.ORDINARY, "x", true))
         assertFalse(ordinary.shouldSkip(OnlineFailureKind.ORDINARY, "x", true))
         ordinary.reset(); assertFalse(ordinary.shouldSkip(OnlineFailureKind.ORDINARY, "x", false))
-    }
-    @Test fun catalogueAdaptersKeepPlatformSpecificIdentifiers() {
-        val qq = ExtraPlatformCatalog.qqTrack(JSONObject("""{"songmid":"mid","songid":42,"songname":"Song","singer":[{"name":"Artist"}],"interval":180,"albummid":"album","strMediaMid":"media"}"""))!!
-        assertEquals(42, qq.musicInfo.getInt("songId")); assertEquals("mid", qq.musicInfo.getString("songmid"))
-        assertEquals("media", qq.musicInfo.getString("strMediaMid")); assertEquals(180000, qq.durationMs)
-        val kuwo = ExtraPlatformCatalog.kuwoTrack(JSONObject("""{"MUSICRID":"MUSIC_42","SONGNAME":"Song","DURATION":"180"}"""))!!
-        assertEquals("42", kuwo.id); assertEquals("kw", kuwo.source)
-        assertNull(ExtraPlatformCatalog.kuwoTrack(JSONObject("""{"MUSICRID":"bad"}""")))
-        val qs = ExtraPlatformCatalog.qishuiTrack(JSONObject("""{"base_info":{"id":"123","name":"Song","duration_ms":180000}}"""))!!
-        assertEquals("qs", qs.source); assertEquals(180000, qs.durationMs)
     }
     @Test fun playbackUrlValidationRejectsEmbeddedCredentialsAndNonHttpProtocols() {
         assertTrue(LxSource.httpUrl("https://example.com/music?id=1"))

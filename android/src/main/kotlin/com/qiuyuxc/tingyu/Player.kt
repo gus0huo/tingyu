@@ -684,8 +684,7 @@ class Player private constructor() {
                                 val client = result.client ?: AccountStore.authorization(context, track.platform)?.let {
                                     PlatformLibraryClient(it.profile, it.session)
                                 }
-                                client?.lyrics(track) ?: if (track.platform.extended)
-                                    ExtendedPlatformApi.create(track.platform, "").lyrics(track) else ""
+                                client?.lyrics(track).orEmpty()
                             }.getOrDefault("")
                         }
                         ensureActive()
@@ -851,6 +850,7 @@ class Player private constructor() {
         @JvmStatic
         fun init(ctx: android.content.Context?) {
             appCtx = ctx!!.getApplicationContext()
+            AccountStore.removeUnsupported(requireNotNull(appCtx))
             ListeningHistory.init(appCtx!!)
             PlatformArtwork.init(requireNotNull(appCtx))
             Ncmx.keyStore =

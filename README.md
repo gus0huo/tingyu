@@ -1,7 +1,9 @@
 # 听屿 / Tingyu
 
-一款 Android 音乐播放器，使用 MIUIX 界面，支持本地曲库、云端文件与五个平台的在线目录。
-0.13.0 测试版新增 QQ、酷我、汽水入口；账号、歌单和写入能力各不相同，详见 [平台能力说明](docs/android-platforms.md)。
+一款 Android 音乐播放器，使用 MIUIX 界面，支持本地曲库、云端文件与网易云音乐、酷狗概念版账号。
+
+0.13.1 的账号、搜索、播放回退和洛雪音源管理均仅保留网易云与酷狗。
+升级会清理不再支持的平台资料；应用图标采用 `branding/` 中的原始 SVG 路径，透明背景，支持日间黑色、夜间白色与系统主题图标。
 
 项目仓库：[gus0huo/tingyu](https://github.com/gus0huo/tingyu)。
 原项目：[qiuyuxc/tingyu](https://github.com/qiuyuxc/tingyu)。

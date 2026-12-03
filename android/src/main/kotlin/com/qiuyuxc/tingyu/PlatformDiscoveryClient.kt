@@ -102,7 +102,6 @@ internal class PlatformDiscoveryClient(
     private val transport: LoginTransport = LoginTransport(PlatformLoginClient::request),
 ) {
     private var cookie = if (platform == MusicPlatform.NETEASE) session else ""
-    private val extended = if (platform.extended) ExtendedPlatformApi.create(platform, session) else null
     private val kugouSession =
         if (platform == MusicPlatform.KUGOU && session.isNotBlank()) {
             JSONObject(session).takeIf {
@@ -170,7 +169,6 @@ internal class PlatformDiscoveryClient(
     }
 
     fun dailyRecommendations(): List<PlatformTrack> {
-        extended?.let { return it.recommendations(0, false) }
         val songs =
             if (platform == MusicPlatform.NETEASE) {
                 val json = netease("v3/discovery/recommend/songs", JSONObject(), web = true)
@@ -196,7 +194,6 @@ internal class PlatformDiscoveryClient(
 
     /** Radio and the concept edition's recommendation feed keep supplying new songs. */
     fun radioSongs(page: Int = 0, excluded: Set<String> = emptySet()): List<PlatformTrack> {
-        extended?.let { return it.recommendations(page, true).filter { track -> track.key !in excluded } }
         require(page >= 0)
         val songs =
             if (platform == MusicPlatform.NETEASE) {
@@ -253,7 +250,6 @@ internal class PlatformDiscoveryClient(
     }
 
     fun search(keyword: String, page: Int = 0): PlatformPage<PlatformTrack> {
-        extended?.let { require(keyword.isNotBlank() && keyword.length <= 100 && page >= 0); return it.search(keyword, page) }
         val query = keyword.trim()
         require(query.isNotBlank() && query.length <= 100 && page >= 0)
         val result =
@@ -306,7 +302,7 @@ internal class PlatformDiscoveryClient(
         return result
     }
 
-    fun charts(): List<PlatformChart> = extended?.charts() ?:
+    fun charts(): List<PlatformChart> =
         if (platform == MusicPlatform.NETEASE) {
             val json = netease("toplist", JSONObject())
             objects(json.optJSONArray("list")).mapNotNull { item ->
@@ -361,7 +357,6 @@ internal class PlatformDiscoveryClient(
         page: Int = 0,
         limit: Int = SEARCH_SIZE,
     ): PlatformPage<PlatformTrack> {
-        extended?.let { return it.chartSongs(chart, page, limit) }
         require(chart.platform == platform && page >= 0 && limit in 1..100)
         return if (platform == MusicPlatform.NETEASE) {
             val ids =
@@ -421,7 +416,6 @@ internal class PlatformDiscoveryClient(
     }
 
     fun details(tracks: List<PlatformTrack>): List<PlatformTrack> {
-        extended?.let { require(tracks.all { track -> track.platform == platform }); return it.details(tracks) }
         if (tracks.isEmpty()) return tracks
         require(tracks.size <= 300 && tracks.all { it.platform == platform })
         if (platform == MusicPlatform.NETEASE) {
@@ -582,7 +576,6 @@ internal class PlatformDiscoveryClient(
     }
 
     fun hotSearch(): List<String> =
-        extended?.hotSearch() ?:
         if (platform == MusicPlatform.NETEASE) {
             val json = netease("hotsearchlist/get", JSONObject(), web = true)
             objects(json.optJSONArray("data"))
@@ -610,7 +603,6 @@ internal class PlatformDiscoveryClient(
         cursor: String = "0",
     ): CommentPage {
         require(track.platform == platform && page >= 0)
-        extended?.let { return it.comments(track, page, hot) }
         val result =
             if (platform == MusicPlatform.NETEASE) {
                 val json =
@@ -713,7 +705,6 @@ internal class PlatformDiscoveryClient(
         reply: PlatformComment? = null,
     ): PlatformComment? {
         require(track.platform == platform)
-        extended?.let { return it.postComment(track, content, reply) }
         val text = content.trim()
         require(text.isNotBlank() && text.length <= 500) { "请输入 1–500 字的评论" }
         require(reply == null || reply.id.isNotBlank()) { "平台没有返回这条评论的标识，请刷新后重试" }
@@ -779,7 +770,6 @@ internal class PlatformDiscoveryClient(
         liked: Boolean,
     ): CommentLikeResult {
         require(track.platform == platform && comment.id.isNotBlank()) { "评论标识无效，请刷新后重试" }
-        extended?.let { return it.likeComment(track, comment, liked) }
         requireCommentAccount()
         if (platform == MusicPlatform.NETEASE) {
             netease(

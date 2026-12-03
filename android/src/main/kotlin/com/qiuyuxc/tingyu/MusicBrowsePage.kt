@@ -53,10 +53,7 @@ private enum class SearchSource(
     ALL("all", "全部", R.drawable.ic_action_search),
     LOCAL("local", "本地", R.drawable.ic_ent_songs),
     NETEASE("netease", "网易云", R.drawable.ic_platform_netease, MusicPlatform.NETEASE),
-    KUGOU("kugou", "酷狗", R.drawable.ic_platform_kugou, MusicPlatform.KUGOU),
-    QQ("qq", "QQ 音乐", R.drawable.ic_tab_music, MusicPlatform.QQ),
-    KUWO("kuwo", "酷我", R.drawable.ic_tab_music, MusicPlatform.KUWO),
-    QISHUI("qishui", "汽水", R.drawable.ic_tab_music, MusicPlatform.QISHUI);
+    KUGOU("kugou", "酷狗", R.drawable.ic_platform_kugou, MusicPlatform.KUGOU);
 
     companion object {
         fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: ALL
@@ -707,13 +704,6 @@ internal class MusicBrowsePage(private val act: MainActivity, state: Bundle) :
     @Composable
     private fun Comments() {
         val song = track ?: return
-        if (!song.platform.canReadComments) {
-            Column(Modifier.fillMaxSize()) {
-                Heading("评论", song.platform.label)
-                MusicStatus("暂不支持评论", "${song.platform.label}尚未接入可核验的评论接口。")
-            }
-            return
-        }
         val colors = MiuixTheme.colorScheme
         val hot = commentsHot
         val accountRevision = AccountStore.revision
@@ -955,7 +945,7 @@ internal class MusicBrowsePage(private val act: MainActivity, state: Bundle) :
                             weight = FontWeight.Medium,
                             maxLines = 1,
                         )
-                        if (song.platform != MusicPlatform.KUGOU)
+                        if (song.platform == MusicPlatform.NETEASE)
                             PageTabs(
                                 listOf("热门", "最新"),
                                 if (hot) 0 else 1,
@@ -977,11 +967,11 @@ internal class MusicBrowsePage(private val act: MainActivity, state: Bundle) :
                     CommentRow(
                         comment,
                         comment.id in liking,
-                        like = if (song.platform.canLikeComments) ({ like(comment) }) else null,
-                        reply = if (song.platform.canReplyComments) ({
+                        like = { like(comment) },
+                        reply = {
                             commentReply = comment
                             commentEditorOpen = true
-                        }) else null,
+                        },
                     )
                 }
                 if (!loading && problem == null && result.items.isEmpty())
@@ -993,7 +983,7 @@ internal class MusicBrowsePage(private val act: MainActivity, state: Bundle) :
                         }
                     }
             }
-            if (song.platform.canWriteComments) CommentComposer(
+            CommentComposer(
                 commentDraft,
                 commentEditorOpen,
                 profile?.nickname,
@@ -1005,7 +995,7 @@ internal class MusicBrowsePage(private val act: MainActivity, state: Bundle) :
                 collapse = { commentEditorOpen = false },
                 login = { act.connectPlatform(song.platform) },
                 send = { sendComment() },
-            ) else UiText("此平台暂仅支持读取评论", Modifier.padding(16.dp), size = 12)
+            )
         }
     }
 
@@ -1181,8 +1171,8 @@ private fun FileSearchRow(song: Song, playing: Boolean, onClick: () -> Unit) {
 private fun CommentRow(
     comment: PlatformComment,
     busy: Boolean,
-    like: (() -> Unit)?,
-    reply: (() -> Unit)?,
+    like: () -> Unit,
+    reply: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     var expanded by remember(comment.id) { mutableStateOf(false) }
@@ -1212,9 +1202,9 @@ private fun CommentRow(
                             RoundedCornerShape(12.dp),
                         )
                         .clickable(
-                            enabled = !busy && like != null,
+                            enabled = !busy,
                             onClickLabel = if (comment.liked == true) "取消点赞" else "点赞",
-                            onClick = { like?.invoke() },
+                            onClick = like,
                         )
                         .heightIn(min = 44.dp)
                         .padding(horizontal = 10.dp),
@@ -1243,7 +1233,7 @@ private fun CommentRow(
                 comment.content,
                 Modifier.padding(start = 48.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(enabled = reply != null, onClickLabel = "回复 ${comment.author}", onClick = { reply?.invoke() })
+                    .clickable(onClickLabel = "回复 ${comment.author}", onClick = reply)
                     .padding(vertical = 10.dp),
                 size = 15,
                 maxLines = if (expanded) Int.MAX_VALUE else 8,

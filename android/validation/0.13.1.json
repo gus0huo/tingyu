@@ -1,0 +1,50 @@
+{
+  "date": "2026-12-03",
+  "versionName": "0.13.1",
+  "versionCode": 30,
+  "applicationId": "com.qiuyuxc.tingyu.opensource",
+  "variant": "debug",
+  "supportedPlatforms": [
+    "netease",
+    "kugou"
+  ],
+  "lxPlatforms": [
+    "wy",
+    "kg"
+  ],
+  "unitTests": {
+    "failures": 0,
+    "errors": 0,
+    "tests": 253
+  },
+  "lint": {
+    "warnings": 114,
+    "errors": 0,
+    "hints": 8
+  },
+  "emulator": {
+    "checksPassed": 33,
+    "android": 17,
+    "api": 37
+  },
+  "branding": {
+    "background": "transparent",
+    "day": "black",
+    "pathAndStrokeMatch": true,
+    "monochrome": true,
+    "adaptive": true,
+    "source": "branding/Music-黑色.svg",
+    "night": "white"
+  },
+  "artifact": {
+    "certificateSha256": "138df958e3cab73809ced55715e5eb0be611b268c04eee95fc9c92673dae0b21",
+    "removedPlatformDexCheck": "passed",
+    "name": "Tingyu-0.13.1-debug.apk",
+    "bytes": 19235692,
+    "sha256": "74c445777e646c4f4cc48f01c4a17ea68275097d3a87c5407272443f336cd9c4"
+  },
+  "notVerified": [
+    "Physical phone installation and launcher theme cache",
+    "Live account playback"
+  ]
+}

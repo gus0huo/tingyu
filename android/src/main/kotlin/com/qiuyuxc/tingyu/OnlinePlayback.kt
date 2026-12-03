@@ -94,17 +94,13 @@ internal class OnlinePlayback(private val appContext: Context?, original: Platfo
             val platform = track.platformTrack?.platform
             if (platform != null) {
                 val authorization = AccountStore.authorization(context, platform)
-                if (authorization == null && platform == MusicPlatform.KUWO) {
-                    return KuwoPlatformApi().stream(requireNotNull(track.platformTrack), AccountStore.quality(context, platform)) to null
-                }
-                if (authorization == null && platform == MusicPlatform.QQ) return ExtraPlatformCatalog.builtin(track) to null
-                if (authorization == null) throw IOException("${platform.label}账号尚未连接")
+                    ?: throw IOException("未登录${platform.label}")
                 val client = PlatformLibraryClient(authorization.profile, authorization.session)
                 val stream = client.stream(track.platformTrack, AccountStore.quality(context, platform),
                     AccountStore.membership(context, authorization.profile))
                 return stream to client
             }
-            return ExtraPlatformCatalog.builtin(track) to null
+            throw IOException("歌曲缺少可用的平台资料")
         }
         val plugin = LxPluginStore.list(context).firstOrNull { it.id == id && it.enabled }
             ?: throw IOException("插件已停用")
@@ -124,7 +120,7 @@ internal class OnlinePlayback(private val appContext: Context?, original: Platfo
                     withTimeout(12_000) {
                         runInterruptible(Dispatchers.IO) {
                             backend?.let { return@runInterruptible it.search(source, originalTrack.title) }
-                            val platform = requireNotNull(MusicPlatform.fromLx(source))
+                            val platform = if (source == "wy") MusicPlatform.NETEASE else MusicPlatform.KUGOU
                             PlatformDiscoveryClient.forPlatform(context, platform).search(originalTrack.title.take(100))
                                 .items.map(AudioTrack::from)
                         }
