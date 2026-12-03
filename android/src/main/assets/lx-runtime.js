@@ -51,9 +51,8 @@
         initialized = true;
         // Run after the current script, including any synchronous errors, has settled.
         setTimeout(() => {
-          const supported = Object.fromEntries(['wy', 'kg'].filter(key => data.sources[key]).map(key => [key, data.sources[key]]));
-          if (!job) return native.finish(JSON.stringify({sources: supported}));
-          const source = supported[job.source];
+          if (!job) return native.finish(JSON.stringify({sources: data.sources}));
+          const source = data.sources[job.source];
           if (!source || !source.actions.includes(job.action) || !source.qualitys.includes(job.info.type))
             return fail('插件不支持该平台或音质');
           Promise.resolve().then(() => {

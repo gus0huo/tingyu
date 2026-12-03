@@ -16,8 +16,8 @@ android {
             providers.gradleProperty("applicationId").getOrElse("com.qiuyuxc.tingyu.opensource")
         minSdk = 24
         targetSdk = 35
-        versionCode = 30
-        versionName = "0.13.1"
+        versionCode = 31
+        versionName = "0.13.2"
         testInstrumentationRunner = "com.qiuyuxc.tingyu.LxPluginInstrumentation"
     }
 

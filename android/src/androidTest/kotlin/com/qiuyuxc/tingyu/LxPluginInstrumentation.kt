@@ -35,7 +35,6 @@ class LxPluginInstrumentation : Instrumentation() {
         val summary = Bundle()
         var resultCode = android.app.Activity.RESULT_OK
         try {
-            migrationFixture()
             iconFixture()
             prefs.edit().clear().commit()
             val first = LxPluginStore.import(context, plugin("LX fixture A").byteInputStream())
@@ -90,58 +89,6 @@ class LxPluginInstrumentation : Instrumentation() {
             LxPluginStore.directory(context).listFiles()?.filter { it.name !in savedFiles }?.forEach { it.delete() }
         }
         finish(resultCode, summary)
-    }
-
-    private fun migrationFixture() {
-        val context = targetContext
-        check(context.packageName.endsWith(".lxvalidation")) { "Migration tests require the isolated validation package" }
-        val accounts = context.getSharedPreferences("music_accounts", 0)
-        accounts.edit().putString("profile.retired", "old-profile").putString("quality.retired", "high")
-            .putString("identitySource", "retired").putString("quality.netease", "high").commit()
-        val directory = java.io.File(context.noBackupFilesDir, "platform-accounts").apply { mkdirs() }
-        val removed = java.io.File(directory, "retired.bin").apply { writeText("old-session") }
-        val retained = java.io.File(directory, "netease.bin").apply { writeText("retained-session") }
-        val history = context.getSharedPreferences("history", 0)
-        history.edit().putString("recent", """["platform:retired:42","platform:netease:42","/music/local.mp3"]""")
-            .putBoolean("listening.imported", true).commit()
-        AccountStore.removeUnsupported(context)
-        verify(!accounts.contains("profile.retired") && !accounts.contains("quality.retired"), "Old account settings remain")
-        verify(AccountStore.settings(context).source == IdentitySettings.LOCAL, "Old primary identity remains")
-        verify(accounts.getString("quality.netease", "") == "high" && retained.readText() == "retained-session", "Supported account data changed")
-        verify(!removed.exists(), "Old account session remains")
-        verify(org.json.JSONArray(history.getString("recent", "[]")).length() == 2, "Old legacy history remains")
-        retained.delete()
-        accounts.edit().clear().commit()
-
-        check(!context.getDatabasePath("listening.db").exists()) { "History migration requires a fresh isolated package" }
-        context.openOrCreateDatabase("listening.db", 0, null).use { db ->
-            db.execSQL("CREATE TABLE heard (song_key TEXT PRIMARY KEY, metadata TEXT NOT NULL, plays INTEGER NOT NULL DEFAULT 0, last_played INTEGER NOT NULL DEFAULT 0)")
-            for ((key, platform) in listOf("old" to "retired", "kept" to "netease", "local" to "")) {
-                val metadata = JSONObject().put("key", key).put("title", key).put("platform", platform.ifBlank { null })
-                db.execSQL("INSERT INTO heard(song_key,metadata,plays,last_played) VALUES(?,?,1,1)", arrayOf(key, metadata.toString()))
-            }
-            db.version = 1
-        }
-        ListeningHistory.init(context)
-        verify(ListeningHistory.entries().map { it.track.key }.toSet() == setOf("kept", "local"), "History migration removed valid songs or retained an old platform")
-
-        val multiScript = plugin("LX supported fixture").replace("sources:{wy:", "sources:{unsupported:{type:'music',actions:['musicUrl'],qualitys:['128k']},wy:")
-        val multi = LxSource.parse(multiScript).copy(sources = JSONObject("""{"wy":{"actions":["musicUrl"],"qualitys":["128k"]},"unsupported":{"actions":["musicUrl"],"qualitys":["128k"]}}"""))
-        LxPluginStore.file(context, multi.id).writeText(multiScript)
-        val oldScript = plugin("LX retired fixture").replace("sources:{wy:", "sources:{unsupported:")
-        val old = LxSource.parse(oldScript).copy(sources = JSONObject("""{"unsupported":{"actions":["musicUrl"],"qualitys":["128k"]}}"""))
-        LxPluginStore.file(context, old.id).writeText(oldScript)
-        val settings = context.getSharedPreferences("lx-plugins", 0)
-        settings.edit().clear().putString("list", org.json.JSONArray(listOf(multi.json(), old.json())).toString())
-            .putString("selection.unsupported", old.id).putLong("revision.unsupported", 1)
-            .putString("selection.wy", multi.id).commit()
-        LxPluginStore.initialize(context)
-        verify(!settings.contains("selection.unsupported") && !settings.contains("revision.unsupported"), "Old source selection remains")
-        verify(LxPluginStore.list(context).map { it.id } == listOf(multi.id) && !LxPluginStore.file(context, old.id).exists(), "Unsupported-only source was retained")
-        verify(LxPluginStore.selection(context, "wy") == multi.id, "Valid source preference was reset")
-        verify(LxRuntime.call(context, multi.id).getJSONObject("sources").keys().asSequence().toSet() == setOf("wy"), "Worker exposed unsupported declarations")
-        verify(runCatching { LxPluginStore.import(context, oldScript.byteInputStream()) }.isFailure, "Unsupported-only import was accepted")
-        verify(LxPluginStore.candidates(context, "unsupported").isEmpty(), "Unsupported playback candidates remain")
     }
 
     private fun iconFixture() {

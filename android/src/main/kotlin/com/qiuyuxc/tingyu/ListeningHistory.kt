@@ -136,9 +136,7 @@ internal data class HeardSong(
                 json.optString("filePath"),
                 runCatching { TrackAccess.valueOf(json.optString("access")) }
                     .getOrDefault(TrackAccess.UNKNOWN),
-            ).also {
-                require(json.isNull("platform") || json.optString("platform").isBlank() || it.platform != null) { "不支持的历史歌曲平台" }
-            }
+            )
     }
 }
 
@@ -251,24 +249,6 @@ internal object ListeningHistory {
 
     private class HistoryDatabase(context: Context) :
         SQLiteOpenHelper(context, "listening.db", null, 1) {
-        override fun onOpen(db: SQLiteDatabase) {
-            super.onOpen(db)
-            val obsolete = mutableListOf<String>()
-            db.rawQuery("SELECT song_key,metadata FROM heard", null).use { cursor ->
-                while (cursor.moveToNext()) {
-                    val metadata = runCatching { JSONObject(cursor.getString(1)) }.getOrNull() ?: continue
-                    val platform = metadata.optString("platform").takeUnless { metadata.isNull("platform") }.orEmpty()
-                    val key = cursor.getString(0)
-                    val owner = platform.ifBlank { if (key.startsWith("platform:")) key.split(':').getOrNull(1).orEmpty() else "" }
-                    if (owner.isNotBlank() && MusicPlatform.fromId(owner) == null) obsolete += key
-                }
-            }
-            db.beginTransaction()
-            try {
-                obsolete.forEach { db.delete("heard", "song_key=?", arrayOf(it)) }
-                db.setTransactionSuccessful()
-            } finally { db.endTransaction() }
-        }
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL(
                 "CREATE TABLE heard (song_key TEXT PRIMARY KEY, metadata TEXT NOT NULL, plays INTEGER NOT NULL DEFAULT 0, last_played INTEGER NOT NULL DEFAULT 0)"

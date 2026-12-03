@@ -100,7 +100,7 @@ internal class OnlinePlayback(private val appContext: Context?, original: Platfo
                     AccountStore.membership(context, authorization.profile))
                 return stream to client
             }
-            throw IOException("歌曲缺少可用的平台资料")
+            return ExtraPlatformCatalog.builtin(track) to null
         }
         val plugin = LxPluginStore.list(context).firstOrNull { it.id == id && it.enabled }
             ?: throw IOException("插件已停用")
@@ -120,9 +120,14 @@ internal class OnlinePlayback(private val appContext: Context?, original: Platfo
                     withTimeout(12_000) {
                         runInterruptible(Dispatchers.IO) {
                             backend?.let { return@runInterruptible it.search(source, originalTrack.title) }
-                            val platform = if (source == "wy") MusicPlatform.NETEASE else MusicPlatform.KUGOU
-                            PlatformDiscoveryClient.forPlatform(context, platform).search(originalTrack.title.take(100))
-                                .items.map(AudioTrack::from)
+                            when (source) {
+                                "wy", "kg" -> {
+                                    val platform = if (source == "wy") MusicPlatform.NETEASE else MusicPlatform.KUGOU
+                                    PlatformDiscoveryClient.forPlatform(context, platform).search(originalTrack.title.take(100))
+                                        .items.map(AudioTrack::from)
+                                }
+                                else -> ExtraPlatformCatalog.search(source, originalTrack.title)
+                            }
                         }
                     }
                 } catch (_: TimeoutCancellationException) { emptyList() }

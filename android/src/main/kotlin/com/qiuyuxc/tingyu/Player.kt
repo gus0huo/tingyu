@@ -850,7 +850,6 @@ class Player private constructor() {
         @JvmStatic
         fun init(ctx: android.content.Context?) {
             appCtx = ctx!!.getApplicationContext()
-            AccountStore.removeUnsupported(requireNotNull(appCtx))
             ListeningHistory.init(appCtx!!)
             PlatformArtwork.init(requireNotNull(appCtx))
             Ncmx.keyStore =

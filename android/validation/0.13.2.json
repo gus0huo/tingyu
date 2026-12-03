@@ -1,0 +1,49 @@
+{
+  "date": "2026-12-03",
+  "versionName": "0.13.2",
+  "versionCode": 31,
+  "applicationId": "com.qiuyuxc.tingyu.opensource",
+  "variant": "debug",
+  "sourceBase": {
+    "commit": "2123407f6e4e754fef1b03aa4b0ca1fda9f3a7e3",
+    "tag": "v0.12.11-lx.1"
+  },
+  "settingsPlatforms": [
+    "wy",
+    "kg"
+  ],
+  "playbackPlatforms": [
+    "wy",
+    "tx",
+    "kg",
+    "kw",
+    "qs"
+  ],
+  "baselinePlaybackUnchanged": true,
+  "brandingTag": "v0.13.1-beta.1",
+  "unitTests": {
+    "failures": 0,
+    "errors": 0,
+    "tests": 253
+  },
+  "lint": {
+    "errors": 0,
+    "hints": 8,
+    "warnings": 110
+  },
+  "emulator": {
+    "checksPassed": 21,
+    "android": 17,
+    "api": 37
+  },
+  "artifact": {
+    "sha256": "be236a87a8df07f77b88f292dcd5b41b51ab948d8d94680ff7a1a653f4c36b40",
+    "bytes": 19234920,
+    "name": "Tingyu-0.13.2-debug.apk",
+    "certificateSha256": "138df958e3cab73809ced55715e5eb0be611b268c04eee95fc9c92673dae0b21"
+  },
+  "notVerified": [
+    "Physical phone installation",
+    "Live account and remote source playback"
+  ]
+}

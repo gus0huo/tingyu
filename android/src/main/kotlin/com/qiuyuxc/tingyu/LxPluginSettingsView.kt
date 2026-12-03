@@ -31,13 +31,13 @@ internal class LxPluginSettingsView(private val act: MainActivity) {
         })
         val plugins = LxPluginStore.list(act)
         addView(group("各平台首选音源").apply {
-            LxSource.PLATFORMS.forEach { (source, name) ->
+            LxSource.SETTINGS_PLATFORMS.forEach { (source, name) ->
                 val available = plugins.filter { it.enabled && LxSource.quality(it.sources, source, LxPluginStore.preferred(act)) != null }
-                val ids = listOf(LxPluginStore.BUILTIN) + available.map { it.id }
-                val labels = listOf("内置接口") + available.map { it.name }
+                val ids = (if (source != "qs") listOf(LxPluginStore.BUILTIN) else emptyList()) + available.map { it.id }
+                val labels = (if (source != "qs") listOf("内置接口") else emptyList()) + available.map { it.name }
                 if (ids.isEmpty()) addView(MiuixPreferenceView(act, name, "请导入声明支持该平台的插件") {})
                 else addView(MiuixChoicePreferenceView(act, name,
-                    "失败后依次尝试其他音源",
+                    if (source == "qs") "仅使用声明支持 qs 的插件" else "失败后依次尝试其他音源",
                     labels, ids.indexOf(LxPluginStore.selection(act, source)).coerceAtLeast(0)) {
                     LxPluginStore.select(act, source, ids[it]); act.rebuild()
                 })
@@ -46,7 +46,7 @@ internal class LxPluginSettingsView(private val act: MainActivity) {
         if (plugins.isEmpty()) addView(group("已导入插件").apply { addView(hint("尚未导入插件。内置接口仍可正常使用。")) })
         plugins.forEach { plugin ->
             addView(group(plugin.name).apply {
-                val support = LxSource.PLATFORMS.filterKeys { LxSource.quality(plugin.sources, it, "flac24bit") != null }.values.joinToString("、")
+                val support = LxSource.SETTINGS_PLATFORMS.filterKeys { LxSource.quality(plugin.sources, it, "flac24bit") != null }.values.joinToString("、")
                 addView(hint(listOf(plugin.version, plugin.author, support).filter { it.isNotBlank() }.joinToString(" · ")))
                 addView(MiuixSwitchPreferenceView(act, "启用此插件", "仅已启用且支持该平台的插件会参与播放", plugin.enabled) {
                     LxPluginStore.setEnabled(act, plugin.id, it); act.rebuild()

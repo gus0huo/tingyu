@@ -38,14 +38,13 @@ internal object LxPluginStore {
     fun revision(context: Context, source: String) = prefs(context).getLong("revision.$source", 0)
     @Synchronized fun select(context: Context, source: String, id: String) {
         require(source in LxSource.PLATFORMS)
-        require(id == BUILTIN || list(context).any {
+        require(id == BUILTIN && source != "qs" || list(context).any {
             it.id == id && it.enabled && LxSource.quality(it.sources, source, preferred(context)) != null
         })
         prefs(context).edit().putString("selection.$source", id)
             .putLong("revision.$source", revision(context, source) + 1).apply()
     }
     @Synchronized fun rememberStarted(context: Context, source: String, id: String, expectedRevision: Long) {
-        if (source !in LxSource.PLATFORMS) return
         if (revision(context, source) != expectedRevision) return
         if (id != BUILTIN && list(context).none { it.id == id && it.enabled }) return
         prefs(context).edit().putString("selection.$source", id).apply()
@@ -54,9 +53,8 @@ internal object LxPluginStore {
         save(context, list(context).map { if (it.id == id) it.copy(enabled = enabled) else it })
     }
     fun candidates(context: Context, source: String): List<String> {
-        if (source !in LxSource.PLATFORMS) return emptyList()
         val scripts = list(context).filter { it.enabled && LxSource.quality(it.sources, source, preferred(context)) != null }.map { it.id }
-        return SourceOrder.candidates(selection(context, source), scripts, true)
+        return SourceOrder.candidates(selection(context, source), scripts, source != "qs")
     }
 
     fun import(context: Context, input: InputStream, origin: String = "", replacing: String? = null): LxSource {
@@ -75,7 +73,7 @@ internal object LxPluginStore {
             catch (error: Exception) { atomic.failWrite(output); throw error }
         }
         try {
-            val sources = LxSource.supportedSources(LxRuntime.call(context, info.id).getJSONObject("sources"))
+            val sources = LxRuntime.call(context, info.id).getJSONObject("sources")
             require(LxSource.PLATFORMS.keys.any { LxSource.quality(sources, it, "flac24bit") != null }) {
                 "插件未声明支持的平台 musicUrl 能力"
             }
@@ -139,15 +137,6 @@ internal object LxPluginStore {
     fun initialize(context: Context) {
         val app = context.applicationContext
         if (updateStarted.compareAndSet(false, true)) {
-            val settings = prefs(app)
-            val edit = settings.edit()
-            settings.all.keys.filter { key ->
-                (key.startsWith("selection.") || key.startsWith("revision.")) && key.substringAfter('.') !in LxSource.PLATFORMS
-            }.forEach(edit::remove)
-            check(edit.commit()) { "旧音源设置清理失败" }
-            save(app, list(app).filter { plugin ->
-                LxSource.PLATFORMS.keys.any { LxSource.quality(plugin.sources, it, "flac24bit") != null }
-            })
             val currentFiles = list(app).map { "${it.id}.js" }.toSet()
             directory(app).listFiles()?.filter { it.name.endsWith(".js") && it.name !in currentFiles }?.forEach { it.delete() }
             if (autoUpdate(app)) CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { runCatching { refresh(app, githubOnly = true) } }

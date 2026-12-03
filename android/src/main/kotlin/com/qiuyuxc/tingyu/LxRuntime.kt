@@ -26,7 +26,6 @@ internal object LxRuntime {
     private val main = Handler(Looper.getMainLooper())
 
     fun call(context: Context, id: String, request: JSONObject? = null): JSONObject {
-        require(request == null || request.optString("source") in LxSource.PLATFORMS) { "不支持的音源平台" }
         check(Looper.myLooper() != Looper.getMainLooper()) { "插件必须在后台线程执行" }
         lock.lockInterruptibly()
         try { return execute(context.applicationContext, id, request) }

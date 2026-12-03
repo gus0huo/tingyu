@@ -25,11 +25,8 @@ internal data class LxSource(
     companion object {
         const val MAX_BYTES = 2 * 1024 * 1024
         val QUALITY = listOf("128k", "320k", "flac", "flac24bit")
-        val PLATFORMS = linkedMapOf("wy" to "网易云", "kg" to "酷狗")
-
-        fun supportedSources(sources: JSONObject): JSONObject = JSONObject().apply {
-            PLATFORMS.keys.forEach { key -> sources.optJSONObject(key)?.let { put(key, it) } }
-        }
+        val PLATFORMS = linkedMapOf("wy" to "网易云", "tx" to "QQ 音乐", "kg" to "酷狗", "kw" to "酷我", "qs" to "汽水")
+        val SETTINGS_PLATFORMS = PLATFORMS.filterKeys { it == "wy" || it == "kg" }
 
         fun read(input: InputStream): String = input.use {
             val output = java.io.ByteArrayOutputStream()
@@ -60,7 +57,7 @@ internal data class LxSource(
 
         fun fromJson(json: JSONObject) = LxSource(json.getString("id"), json.getString("name"),
             json.optString("version"), json.optString("author"), json.optString("description"),
-            supportedSources(json.optJSONObject("sources") ?: JSONObject()), json.optBoolean("enabled", true),
+            json.optJSONObject("sources") ?: JSONObject(), json.optBoolean("enabled", true),
             json.optString("origin"), json.optString("updateError"))
 
         fun source(track: PlatformTrack) = if (track.platform == MusicPlatform.NETEASE) "wy" else "kg"
@@ -80,7 +77,6 @@ internal data class LxSource(
         }
 
         fun quality(sources: JSONObject, source: String, preferred: String): String? {
-            if (source !in PLATFORMS) return null
             val entry = sources.optJSONObject(source) ?: return null
             val actions = entry.optJSONArray("actions") ?: return null
             if ((0 until actions.length()).none { actions.optString(it) == "musicUrl" }) return null
